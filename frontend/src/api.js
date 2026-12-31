@@ -36,7 +36,7 @@ async function jsonReq(path, opts = {}) {
       headers: { ...authHeaders(), ...(opts.headers || {}) },
       ...opts
     });
-  } catch (networkErr) {
+  } catch {
     const err = new Error("Backend unreachable. Is the server running?");
     err.status = 0;
     throw err;
@@ -72,6 +72,20 @@ export const api = {
     }),
 
   me: () => jsonReq("/api/auth/me"),
+
+  updateProfile: (payload) =>
+    jsonReq("/api/auth/profile", {
+      method: "PUT",
+      body: JSON.stringify(payload)
+    }),
+
+  changePassword: (payload) =>
+    jsonReq("/api/auth/password", {
+      method: "PUT",
+      body: JSON.stringify(payload)
+    }),
+
+  stats: () => jsonReq("/api/auth/stats"),
 
   search: (word, { sourceLang = "en", targetLang = "bn" } = {}) =>
     jsonReq("/api/words/search", {

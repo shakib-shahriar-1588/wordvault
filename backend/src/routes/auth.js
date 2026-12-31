@@ -2,6 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
+import Word from "../models/Word.js";
 import { optionalAuth, requireAuth } from "../middleware/auth.js";
 
 const router = Router();
@@ -13,6 +14,20 @@ function signToken(user) {
     process.env.JWT_SECRET || "dev_secret",
     { expiresIn: "7d" }
   );
+}
+
+function publicUser(user) {
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    createdAt: user.createdAt
+  };
+}
+
+function ownerFilter(req) {
+  if (req.user?.id) return { userId: req.user.id };
+  return { sessionId: req.headers["x-session-id"] || "anonymous" };
 }
 
 // POST /api/auth/register
@@ -43,7 +58,7 @@ router.post("/register", async (req, res) => {
     const token = signToken(user);
     res.status(201).json({
       token,
-      user: { id: user._id, name: user.name, email: user.email }
+      user: publicUser(user)
     });
   } catch (e) {
     console.error("register error:", e);
@@ -73,7 +88,7 @@ router.post("/login", async (req, res) => {
     const token = signToken(user);
     res.json({
       token,
-      user: { id: user._id, name: user.name, email: user.email }
+      user: publicUser(user)
     });
   } catch (e) {
     console.error("login error:", e);
@@ -86,8 +101,109 @@ router.get("/me", requireAuth, async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select("-passwordHash");
     if (!user) return res.status(404).json({ error: "User not found" });
-    res.json({ user: { id: user._id, name: user.name, email: user.email } });
+    res.json({ user: publicUser(user) });
   } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// PUT /api/auth/profile
+router.put("/profile", requireAuth, async (req, res) => {
+  try {
+    const { name } = req.body || {};
+    if (!name || !String(name).trim()) {
+      return res.status(400).json({ error: "Name is required" });
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      { name: String(name).trim() },
+      { new: true }
+    ).select("-passwordHash");
+
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const token = signToken(user);
+    res.json({ token, user: publicUser(user) });
+  } catch (e) {
+    console.error("profile update error:", e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// PUT /api/auth/password
+router.put("/password", requireAuth, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body || {};
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: "Current and new password are required" });
+    }
+    if (String(newPassword).length < 6) {
+      return res.status(400).json({ error: "New password must be at least 6 characters" });
+    }
+
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const ok = await bcrypt.compare(String(currentPassword), user.passwordHash);
+    if (!ok) {
+      return res.status(400).json({ error: "Current password is incorrect" });
+    }
+
+    user.passwordHash = await bcrypt.hash(String(newPassword), 10);
+    await user.save();
+
+    res.json({ ok: true, message: "Password updated successfully" });
+  } catch (e) {
+    console.error("password update error:", e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// GET /api/auth/stats
+router.get("/stats", async (req, res) => {
+  try {
+    const filter = ownerFilter(req);
+    const now = new Date();
+    const d7 = new Date(now.getTime() - 7 * 864e5);
+    const d30 = new Date(now.getTime() - 30 * 864e5);
+
+    const [totalWords, last7Days, last30Days, recentWords] = await Promise.all([
+      Word.countDocuments(filter),
+      Word.countDocuments({ ...filter, createdAt: { $gte: d7 } }),
+      Word.countDocuments({ ...filter, createdAt: { $gte: d30 } }),
+      Word.find(filter).sort({ createdAt: -1 }).limit(5).lean()
+    ]);
+
+    let transformationsCount = 0;
+    try {
+      const agg = await Word.aggregate([
+        { $match: filter },
+        {
+          $project: {
+            count: {
+              $size: {
+                $ifNull: ["$posTransformations", []]
+              }
+            }
+          }
+        },
+        { $group: { _id: null, total: { $sum: "$count" } } }
+      ]);
+      transformationsCount = agg?.[0]?.total || 0;
+    } catch {
+      transformationsCount = 0;
+    }
+
+    res.json({
+      totalWords,
+      last7Days,
+      last30Days,
+      transformationsCount,
+      recentWords
+    });
+  } catch (e) {
+    console.error("stats error:", e);
     res.status(500).json({ error: e.message });
   }
 });

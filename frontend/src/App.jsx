@@ -53,16 +53,16 @@ function renderBoldSentence(sentence, targets = []) {
 }
 
 export default function App() {
-  const [tab, setTab] = useState("translate"); // translate | history | pdf
+  const [tab, setTab] = useState("translate"); // translate | history | pdf | profile
 
   // Language selection
-  const [sourceLang, setSourceLang] = useState("auto"); // auto | en | bn
-  const [targetLang, setTargetLang] = useState("bn");   // bn | en
+  const [sourceLang, setSourceLang] = useState("auto");
+  const [targetLang, setTargetLang] = useState("bn");
 
   // Auth state
   const [user, setUser] = useState(null);
   const [authOpen, setAuthOpen] = useState(false);
-  const [authMode, setAuthMode] = useState("login"); // login | register
+  const [authMode, setAuthMode] = useState("login");
   const [authForm, setAuthForm] = useState({ name: "", email: "", password: "" });
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState("");
@@ -86,7 +86,21 @@ export default function App() {
   // PDF state
   const [pdfBusy, setPdfBusy] = useState(false);
 
-  // Restore logged-in user on load — do NOT logout on temporary network/5xx errors
+  // Profile state
+  const [profileName, setProfileName] = useState("");
+  const [profileMsg, setProfileMsg] = useState("");
+  const [profileErr, setProfileErr] = useState("");
+  const [profileBusy, setProfileBusy] = useState(false);
+
+  const [pwdForm, setPwdForm] = useState({ currentPassword: "", newPassword: "" });
+  const [pwdMsg, setPwdMsg] = useState("");
+  const [pwdErr, setPwdErr] = useState("");
+  const [pwdBusy, setPwdBusy] = useState(false);
+
+  const [stats, setStats] = useState(null);
+  const [statsLoading, setStatsLoading] = useState(false);
+
+  // Restore logged-in user on load
   useEffect(() => {
     const token = getToken();
     if (!token) return;
@@ -96,7 +110,10 @@ export default function App() {
     api
       .me()
       .then((res) => {
-        if (!cancelled) setUser(res.user);
+        if (!cancelled) {
+          setUser(res.user);
+          setProfileName(res.user.name || "");
+        }
       })
       .catch((err) => {
         if (
@@ -119,6 +136,17 @@ export default function App() {
     loadHistory();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, range, user]);
+
+  // Load profile stats when profile tab opens
+  useEffect(() => {
+    if (tab !== "profile") return;
+    setStatsLoading(true);
+    api
+      .stats()
+      .then((data) => setStats(data))
+      .catch(() => {})
+      .finally(() => setStatsLoading(false));
+  }, [tab, user]);
 
   function detectLang(text) {
     return /[\u0980-\u09FF]/.test(text || "") ? "bn" : "en";
@@ -217,6 +245,7 @@ export default function App() {
 
       setToken(res.token);
       setUser(res.user);
+      setProfileName(res.user.name || "");
       setAuthOpen(false);
       setAuthForm({ name: "", email: "", password: "" });
       loadHistory();
@@ -232,7 +261,44 @@ export default function App() {
     setUser(null);
     setItems([]);
     setSelected(new Set());
+    setStats(null);
     setTab("translate");
+  }
+
+  async function handleUpdateProfile(e) {
+    e.preventDefault();
+    setProfileBusy(true);
+    setProfileMsg("");
+    setProfileErr("");
+    try {
+      const res = await api.updateProfile({ name: profileName });
+      if (res.token) setToken(res.token);
+      setUser(res.user);
+      setProfileName(res.user.name);
+      setProfileMsg("Name updated successfully.");
+      setTimeout(() => setProfileMsg(""), 2500);
+    } catch (err) {
+      setProfileErr(err.message);
+    } finally {
+      setProfileBusy(false);
+    }
+  }
+
+  async function handleChangePassword(e) {
+    e.preventDefault();
+    setPwdBusy(true);
+    setPwdMsg("");
+    setPwdErr("");
+    try {
+      const res = await api.changePassword(pwdForm);
+      setPwdMsg(res.message || "Password updated.");
+      setPwdForm({ currentPassword: "", newPassword: "" });
+      setTimeout(() => setPwdMsg(""), 3000);
+    } catch (err) {
+      setPwdErr(err.message);
+    } finally {
+      setPwdBusy(false);
+    }
   }
 
   function toggleSelect(id) {
@@ -373,17 +439,30 @@ Example: ${current.exampleSentence || ""}`;
               icon="pdf"
               label="PDF Studio"
             />
+            <TabPill
+              active={tab === "profile"}
+              onClick={() => setTab("profile")}
+              icon="profile"
+              label="Profile"
+            />
           </div>
 
           <div className="flex items-center gap-2">
             {user ? (
               <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1a73e8] text-sm font-semibold text-white">
-                  {(user.name || user.email || "U")[0].toUpperCase()}
-                </div>
-                <span className="hidden text-sm font-medium sm:inline">
-                  {user.name}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setTab("profile")}
+                  title="Open Profile"
+                  className="flex items-center gap-2 rounded-full border border-transparent px-2 py-1 hover:border-gray-200 hover:bg-gray-50"
+                >
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1a73e8] text-sm font-semibold text-white">
+                    {(user.name || user.email || "U")[0].toUpperCase()}
+                  </div>
+                  <span className="hidden text-sm font-medium sm:inline">
+                    {user.name}
+                  </span>
+                </button>
                 <button
                   onClick={logout}
                   className="rounded-full border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
@@ -437,6 +516,12 @@ Example: ${current.exampleSentence || ""}`;
             icon="pdf"
             label="PDF"
           />
+          <TabPill
+            active={tab === "profile"}
+            onClick={() => setTab("profile")}
+            icon="profile"
+            label="Profile"
+          />
         </div>
       </header>
 
@@ -475,7 +560,6 @@ Example: ${current.exampleSentence || ""}`;
         {/* ================= TAB: TRANSLATE / SEARCH ================= */}
         {tab === "translate" && (
           <>
-            {/* WORKING LANGUAGE BAR */}
             <div className="mb-4 flex flex-wrap items-center gap-1 border-b border-gray-200 pb-2 text-sm">
               {[
                 ["auto", "Detect language"],
@@ -524,9 +608,7 @@ Example: ${current.exampleSentence || ""}`;
               ))}
             </div>
 
-            {/* Two-panel box */}
             <div className="grid min-h-[280px] grid-cols-1 overflow-hidden rounded-2xl border border-gray-200 shadow-sm md:grid-cols-2">
-              {/* LEFT INPUT */}
               <div className="flex flex-col justify-between border-b border-gray-200 bg-white p-5 md:border-b-0 md:border-r">
                 <form onSubmit={handleSearch} className="flex flex-1 flex-col">
                   <textarea
@@ -581,7 +663,6 @@ Example: ${current.exampleSentence || ""}`;
                 </form>
               </div>
 
-              {/* RIGHT OUTPUT */}
               <div className="flex flex-col justify-center bg-[#f0f4f9] p-5">
                 {!current && !busy && (
                   <div className="text-center">
@@ -644,7 +725,6 @@ Example: ${current.exampleSentence || ""}`;
                       </div>
                     </div>
 
-                    {/* Bengali Meaning */}
                     <div className="mt-3 rounded-xl bg-white p-4 shadow-sm">
                       <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">
                         বাংলা অর্থ (Bengali Meaning)
@@ -654,7 +734,6 @@ Example: ${current.exampleSentence || ""}`;
                       </div>
                     </div>
 
-                    {/* English Meaning */}
                     {current.englishMeaning && (
                       <div className="mt-3 rounded-xl bg-white p-3 shadow-sm">
                         <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">
@@ -666,7 +745,6 @@ Example: ${current.exampleSentence || ""}`;
                       </div>
                     )}
 
-                    {/* Part of Speech Transformations */}
                     <div className="mt-3 rounded-xl bg-white p-3 shadow-sm">
                       <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">
                         Part of Speech Transformations
@@ -754,7 +832,6 @@ Example: ${current.exampleSentence || ""}`;
               </div>
             </div>
 
-            {/* Bottom circular buttons */}
             <div className="mt-8 flex items-center justify-center gap-10">
               <CircleAction
                 label="History"
@@ -1081,6 +1158,288 @@ Example: ${current.exampleSentence || ""}`;
             </div>
           </div>
         )}
+
+        {/* ================= TAB: PROFILE ================= */}
+        {tab === "profile" && (
+          <div className="mx-auto max-w-4xl space-y-6">
+            {!user ? (
+              <div className="rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 to-indigo-50 p-8 text-center shadow-sm">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#1a73e8] text-2xl font-bold text-white">
+                  W
+                </div>
+                <h2 className="mt-4 text-2xl font-bold">Sign in to view your profile</h2>
+                <p className="mx-auto mt-2 max-w-md text-sm text-gray-600">
+                  Create a free account to sync your vocabulary across devices,
+                  track your learning statistics, and access your history anywhere.
+                </p>
+                <div className="mt-5 flex justify-center gap-3">
+                  <button
+                    onClick={() => {
+                      setAuthMode("login");
+                      setAuthError("");
+                      setAuthOpen(true);
+                    }}
+                    className="rounded-full border border-[#1a73e8] bg-white px-5 py-2 text-sm font-medium text-[#1a73e8] hover:bg-blue-50"
+                  >
+                    Sign in
+                  </button>
+                  <button
+                    onClick={() => {
+                      setAuthMode("register");
+                      setAuthError("");
+                      setAuthOpen(true);
+                    }}
+                    className="rounded-full bg-[#1a73e8] px-5 py-2 text-sm font-medium text-white hover:bg-[#1557b0]"
+                  >
+                    Create account
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* Profile header card */}
+                <div className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
+                  <div className="h-24 bg-gradient-to-r from-[#1a73e8] via-indigo-500 to-purple-600" />
+                  <div className="px-6 pb-6">
+                    <div className="-mt-10 flex flex-wrap items-end justify-between gap-4">
+                      <div className="flex items-end gap-4">
+                        <div className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-white bg-[#1a73e8] text-3xl font-bold text-white shadow-md">
+                          {(user.name || user.email || "U")[0].toUpperCase()}
+                        </div>
+                        <div className="pb-1">
+                          <h2 className="text-2xl font-bold text-gray-900">
+                            {user.name}
+                          </h2>
+                          <p className="text-sm text-gray-500">{user.email}</p>
+                        </div>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => setTab("history")}
+                          className="rounded-full border border-gray-300 px-4 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                        >
+                          History
+                        </button>
+                        <button
+                          onClick={() => setTab("pdf")}
+                          className="rounded-full bg-[#1a73e8] px-4 py-1.5 text-sm font-medium text-white hover:bg-[#1557b0]"
+                        >
+                          PDF Studio
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap gap-4 text-xs text-gray-500">
+                      <span>
+                        <b>Member since:</b>{" "}
+                        {user.createdAt
+                          ? new Date(user.createdAt).toLocaleDateString()
+                          : "—"}
+                      </span>
+                      <span>
+                        <b>Account status:</b>{" "}
+                        <span className="font-medium text-emerald-600">Active</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Stats cards */}
+                <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                  <StatCard
+                    label="Total Words"
+                    value={statsLoading ? "…" : stats?.totalWords ?? 0}
+                    color="blue"
+                  />
+                  <StatCard
+                    label="Last 7 Days"
+                    value={statsLoading ? "…" : stats?.last7Days ?? 0}
+                    color="emerald"
+                  />
+                  <StatCard
+                    label="Last 30 Days"
+                    value={statsLoading ? "…" : stats?.last30Days ?? 0}
+                    color="indigo"
+                  />
+                  <StatCard
+                    label="POS Forms Saved"
+                    value={statsLoading ? "…" : stats?.transformationsCount ?? 0}
+                    color="purple"
+                  />
+                </div>
+
+                <div className="grid gap-6 md:grid-cols-2">
+                  {/* Update Name */}
+                  <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                    <h3 className="text-lg font-semibold">Edit Profile</h3>
+                    <p className="text-xs text-gray-500">
+                      Update your display name.
+                    </p>
+
+                    <form onSubmit={handleUpdateProfile} className="mt-4 space-y-3">
+                      <div>
+                        <label className="text-xs font-medium text-gray-600">
+                          Full Name
+                        </label>
+                        <input
+                          required
+                          value={profileName}
+                          onChange={(e) => setProfileName(e.target.value)}
+                          className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#1a73e8]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-medium text-gray-600">
+                          Email (read-only)
+                        </label>
+                        <input
+                          disabled
+                          value={user.email}
+                          className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-500"
+                        />
+                      </div>
+
+                      {profileErr && (
+                        <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+                          {profileErr}
+                        </div>
+                      )}
+                      {profileMsg && (
+                        <div className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+                          {profileMsg}
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={profileBusy}
+                        className="rounded-xl bg-[#1a73e8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1557b0] disabled:opacity-50"
+                      >
+                        {profileBusy ? "Saving…" : "Save changes"}
+                      </button>
+                    </form>
+                  </div>
+
+                  {/* Change Password */}
+                  <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                    <h3 className="text-lg font-semibold">Change Password</h3>
+                    <p className="text-xs text-gray-500">
+                      Use at least 6 characters.
+                    </p>
+
+                    <form onSubmit={handleChangePassword} className="mt-4 space-y-3">
+                      <div>
+                        <label className="text-xs font-medium text-gray-600">
+                          Current Password
+                        </label>
+                        <input
+                          required
+                          type="password"
+                          value={pwdForm.currentPassword}
+                          onChange={(e) =>
+                            setPwdForm({
+                              ...pwdForm,
+                              currentPassword: e.target.value
+                            })
+                          }
+                          className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#1a73e8]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-medium text-gray-600">
+                          New Password
+                        </label>
+                        <input
+                          required
+                          type="password"
+                          minLength={6}
+                          value={pwdForm.newPassword}
+                          onChange={(e) =>
+                            setPwdForm({
+                              ...pwdForm,
+                              newPassword: e.target.value
+                            })
+                          }
+                          className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#1a73e8]"
+                        />
+                      </div>
+
+                      {pwdErr && (
+                        <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+                          {pwdErr}
+                        </div>
+                      )}
+                      {pwdMsg && (
+                        <div className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+                          {pwdMsg}
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={pwdBusy}
+                        className="rounded-xl border border-gray-900 bg-white px-4 py-2 text-sm font-semibold text-gray-900 hover:bg-gray-50 disabled:opacity-50"
+                      >
+                        {pwdBusy ? "Updating…" : "Update password"}
+                      </button>
+                    </form>
+                  </div>
+                </div>
+
+                {/* Recent words */}
+                <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-semibold">Recently Saved Words</h3>
+                    <button
+                      onClick={() => setTab("history")}
+                      className="text-xs font-medium text-[#1a73e8] hover:underline"
+                    >
+                      View all →
+                    </button>
+                  </div>
+
+                  {!stats?.recentWords?.length ? (
+                    <p className="mt-3 text-sm text-gray-500">
+                      No words saved yet. Search a word from the Search & Translate tab.
+                    </p>
+                  ) : (
+                    <ul className="mt-3 divide-y divide-gray-100">
+                      {stats.recentWords.map((w) => (
+                        <li
+                          key={w._id}
+                          className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                        >
+                          <div>
+                            <div className="font-semibold">{w.word}</div>
+                            <div className="font-bengali text-sm text-[#1a73e8]">
+                              {w.bengaliMeaning}
+                            </div>
+                          </div>
+                          <div className="text-right text-[11px] text-gray-400">
+                            {new Date(w.createdAt).toLocaleString()}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                {/* Logout button */}
+                <div className="flex justify-end">
+                  <button
+                    onClick={logout}
+                    className="rounded-full border border-red-200 bg-red-50 px-5 py-2 text-sm font-semibold text-red-700 hover:bg-red-100"
+                  >
+                    Logout from account
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
       </main>
 
       {/* FOOTER */}
@@ -1211,6 +1570,25 @@ Example: ${current.exampleSentence || ""}`;
 
 /* ---------- Small reusable UI pieces ---------- */
 
+function StatCard({ label, value, color = "blue" }) {
+  const colors = {
+    blue: "from-blue-50 to-white border-blue-100 text-[#1a73e8]",
+    emerald: "from-emerald-50 to-white border-emerald-100 text-emerald-700",
+    indigo: "from-indigo-50 to-white border-indigo-100 text-indigo-700",
+    purple: "from-purple-50 to-white border-purple-100 text-purple-700"
+  };
+  return (
+    <div
+      className={`rounded-2xl border bg-gradient-to-br p-4 shadow-sm ${colors[color]}`}
+    >
+      <div className="text-xs font-medium text-gray-500">{label}</div>
+      <div className={`mt-1 text-3xl font-extrabold ${colors[color]}`}>
+        {value}
+      </div>
+    </div>
+  );
+}
+
 function TabPill({ active, onClick, label, icon }) {
   return (
     <button
@@ -1224,6 +1602,7 @@ function TabPill({ active, onClick, label, icon }) {
       {icon === "translate" && <TranslateIcon />}
       {icon === "history" && <HistoryIcon />}
       {icon === "pdf" && <PdfIcon />}
+      {icon === "profile" && <ProfileIcon />}
       {label}
     </button>
   );
@@ -1303,6 +1682,22 @@ function PdfIcon() {
       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
       <path d="M14 2v6h6" />
       <path d="M8 13h2a2 2 0 0 1 0 4H8v-4zM14 13v4M18 13h-2v4M16 15h2" />
+    </svg>
+  );
+}
+
+function ProfileIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6" />
     </svg>
   );
 }
