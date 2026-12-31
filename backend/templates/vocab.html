@@ -1,0 +1,131 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+@font-face {
+  font-family: "NotoBengali";
+  src: url("data:font/__FONT_MIME__;base64,__FONT_B64__") format("__FONT_FORMAT__");
+  font-weight: 400;
+}
+* { box-sizing: border-box; }
+@page { size: A4 portrait; margin: 0; }
+html, body { margin: 0; padding: 0; }
+body { font-family: "NotoBengali", "Noto Sans", Arial, sans-serif; color: #111; }
+
+.page {
+  width: 210mm;
+  height: 297mm;
+  padding: 12mm;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(3, 1fr);
+  gap: 6mm;
+  break-after: page;
+  page-break-after: always;
+}
+.page:last-child { break-after: auto; page-break-after: auto; }
+
+.card {
+  border: 0.6pt solid #888;
+  border-radius: 2mm;
+  padding: 3mm 3.5mm;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 1mm;
+  font-size: 8.5pt;
+  line-height: 1.3;
+}
+.word { font-size: 13pt; font-weight: 700; }
+.label { font-weight: 700; color: #333; }
+.bn { font-size: 10pt; }
+.small { font-size: 8pt; }
+.forms { font-size: 8pt; color: #1f2937; }
+.forms b { text-transform: capitalize; }
+.example b { font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="pages"></div>
+<script>
+const data = window.__DATA__ || [];
+const perPage = 6;
+const root = document.getElementById("pages");
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"]/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;"
+  }[c]));
+}
+
+function escapeRegExp(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function boldExample(sentence, targets) {
+  let text = esc(sentence || "");
+  const words = (targets || [])
+    .map(t => String(t || "").trim())
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+
+  if (!words.length) return text;
+
+  const pattern = words.map(w => {
+    const escW = escapeRegExp(w);
+    return /^[A-Za-z][A-Za-z\s-]*$/.test(w)
+      ? `\\b${escW}\\b`
+      : escW;
+  }).join("|");
+
+  try {
+    const re = new RegExp(`(${pattern})`, "gi");
+    return text.replace(re, '<b>$1</b>');
+  } catch {
+    return text;
+  }
+}
+
+function formatForms(forms) {
+  if (!Array.isArray(forms) || !forms.length) return "—";
+  return esc(
+    forms
+      .filter(f => f && f.form)
+      .map(f => `${f.pos ? f.pos + ": " : ""}${f.form}`)
+      .join(" | ")
+  );
+}
+
+for (let i = 0; i < data.length; i += perPage) {
+  const page = document.createElement("div");
+  page.className = "page";
+  const slice = data.slice(i, i + perPage);
+
+  page.innerHTML = slice.map(w => {
+    const targets = [
+      w.word,
+      ...(w.posTransformations || []).map(t => t.form)
+    ];
+    return `
+      <div class="card">
+        <div class="word">${esc(w.word)}</div>
+        <div class="bn"><span class="label">বাংলা:</span> ${esc(w.bengaliMeaning)}</div>
+        ${w.englishMeaning ? `<div class="small"><span class="label">English:</span> ${esc(w.englishMeaning)}</div>` : ""}
+        <div class="small"><span class="label">POS:</span> ${esc((w.partsOfSpeech || []).join(", ") || "—")}</div>
+        <div class="forms"><span class="label">Forms:</span> ${formatForms(w.posTransformations)}</div>
+        <div class="small"><span class="label">Synonyms:</span> ${esc((w.synonyms || []).join(", ") || "—")}</div>
+        <div class="small"><span class="label">Antonyms:</span> ${esc((w.antonyms || []).join(", ") || "—")}</div>
+        <div class="small example"><span class="label">Example:</span> ${boldExample(w.exampleSentence, targets)}</div>
+      </div>
+    `;
+  }).join("");
+
+  root.appendChild(page);
+}
+</script>
+</body>
+</html>
