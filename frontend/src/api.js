@@ -20,6 +20,15 @@ export function setToken(token) {
   else localStorage.removeItem("wv_token");
 }
 
+export function getRememberedEmail() {
+  return localStorage.getItem("wv_remember_email") || "";
+}
+
+export function setRememberedEmail(email) {
+  if (email) localStorage.setItem("wv_remember_email", email);
+  else localStorage.removeItem("wv_remember_email");
+}
+
 function authHeaders() {
   const token = getToken();
   return {
@@ -82,6 +91,18 @@ export const api = {
   changePassword: (payload) =>
     jsonReq("/api/auth/password", {
       method: "PUT",
+      body: JSON.stringify(payload)
+    }),
+
+  forgotPassword: (email) =>
+    jsonReq("/api/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email })
+    }),
+
+  resetPassword: (payload) =>
+    jsonReq("/api/auth/reset-password", {
+      method: "POST",
       body: JSON.stringify(payload)
     }),
 

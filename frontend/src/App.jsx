@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, getToken, setToken } from "./api";
+import {
+  api,
+  getRememberedEmail,
+  getToken,
+  setRememberedEmail,
+  setToken
+} from "./api";
 
 const RANGES = [
   ["all", "All time"],
@@ -13,6 +19,16 @@ const RANGES = [
 ];
 
 const QUICK_WORDS = ["abandon", "benevolent", "ephemeral", "ubiquitous", "pragmatic"];
+
+const AVATAR_COLORS = [
+  "#1a73e8",
+  "#0f766e",
+  "#7c3aed",
+  "#db2777",
+  "#ea580c",
+  "#16a34a",
+  "#4f46e5"
+];
 
 function escapeRegExp(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -53,7 +69,7 @@ function renderBoldSentence(sentence, targets = []) {
 }
 
 export default function App() {
-  const [tab, setTab] = useState("translate"); // translate | history | pdf | profile
+  const [tab, setTab] = useState("translate");
 
   // Language selection
   const [sourceLang, setSourceLang] = useState("auto");
@@ -61,11 +77,20 @@ export default function App() {
 
   // Auth state
   const [user, setUser] = useState(null);
-  const [authOpen, setAuthOpen] = useState(false);
-  const [authMode, setAuthMode] = useState("login");
+  const [authScreen, setAuthScreen] = useState(false); // full-screen split login page
+  const [authMode, setAuthMode] = useState("login"); // login | register | forgot | reset
   const [authForm, setAuthForm] = useState({ name: "", email: "", password: "" });
+  const [rememberMe, setRememberMe] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState("");
+  const [authNotice, setAuthNotice] = useState("");
+
+  // Forgot / Reset state
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [resetTokenInput, setResetTokenInput] = useState("");
+  const [generatedToken, setGeneratedToken] = useState("");
+  const [newPassword, setNewPassword] = useState("");
 
   // Search / Translate
   const [word, setWord] = useState("");
@@ -74,7 +99,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
 
-  // Vocabulary history
+  // History
   const [range, setRange] = useState("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -83,11 +108,13 @@ export default function App() {
   const [localQuery, setLocalQuery] = useState("");
   const [loadingList, setLoadingList] = useState(false);
 
-  // PDF state
+  // PDF
   const [pdfBusy, setPdfBusy] = useState(false);
 
-  // Profile state
+  // Profile
   const [profileName, setProfileName] = useState("");
+  const [profileBio, setProfileBio] = useState("");
+  const [profileColor, setProfileColor] = useState("#1a73e8");
   const [profileMsg, setProfileMsg] = useState("");
   const [profileErr, setProfileErr] = useState("");
   const [profileBusy, setProfileBusy] = useState(false);
@@ -102,17 +129,22 @@ export default function App() {
 
   // Restore logged-in user on load
   useEffect(() => {
+    const remembered = getRememberedEmail();
+    if (remembered) {
+      setAuthForm((f) => ({ ...f, email: remembered }));
+      setRememberMe(true);
+    }
+
     const token = getToken();
     if (!token) return;
 
     let cancelled = false;
-
     api
       .me()
       .then((res) => {
         if (!cancelled) {
           setUser(res.user);
-          setProfileName(res.user.name || "");
+          syncProfileFields(res.user);
         }
       })
       .catch((err) => {
@@ -130,14 +162,20 @@ export default function App() {
     };
   }, []);
 
-  // Load history when range/tab/user changes
+  function syncProfileFields(u) {
+    setProfileName(u?.name || "");
+    setProfileBio(u?.bio || "");
+    setProfileColor(u?.avatarColor || "#1a73e8");
+  }
+
+  // Load history
   useEffect(() => {
     if (tab !== "history" && tab !== "pdf") return;
     loadHistory();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, range, user]);
 
-  // Load profile stats when profile tab opens
+  // Load profile stats
   useEffect(() => {
     if (tab !== "profile") return;
     setStatsLoading(true);
@@ -237,6 +275,7 @@ export default function App() {
     e.preventDefault();
     setAuthBusy(true);
     setAuthError("");
+    setAuthNotice("");
     try {
       const res =
         authMode === "login"
@@ -245,10 +284,57 @@ export default function App() {
 
       setToken(res.token);
       setUser(res.user);
-      setProfileName(res.user.name || "");
-      setAuthOpen(false);
+      syncProfileFields(res.user);
+
+      if (rememberMe) setRememberedEmail(authForm.email);
+      else setRememberedEmail("");
+
       setAuthForm({ name: "", email: "", password: "" });
+      setAuthScreen(false);
       loadHistory();
+    } catch (err) {
+      setAuthError(err.message);
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleForgotSubmit(e) {
+    e.preventDefault();
+    setAuthBusy(true);
+    setAuthError("");
+    setAuthNotice("");
+    setGeneratedToken("");
+    try {
+      const res = await api.forgotPassword(forgotEmail);
+      setGeneratedToken(res.resetToken || "");
+      setResetTokenInput(res.resetToken || "");
+      setAuthMode("reset");
+      setAuthNotice("Reset token generated. Enter your new password below.");
+    } catch (err) {
+      setAuthError(err.message);
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleResetSubmit(e) {
+    e.preventDefault();
+    setAuthBusy(true);
+    setAuthError("");
+    setAuthNotice("");
+    try {
+      const res = await api.resetPassword({
+        email: forgotEmail,
+        token: resetTokenInput,
+        newPassword
+      });
+      setAuthMode("login");
+      setNewPassword("");
+      setResetTokenInput("");
+      setGeneratedToken("");
+      setAuthNotice(res.message || "Password reset successful. Please log in.");
+      setAuthForm((f) => ({ ...f, email: forgotEmail }));
     } catch (err) {
       setAuthError(err.message);
     } finally {
@@ -265,17 +351,29 @@ export default function App() {
     setTab("translate");
   }
 
+  function openAuth(mode = "login") {
+    setAuthMode(mode);
+    setAuthError("");
+    setAuthNotice("");
+    setShowPassword(false);
+    setAuthScreen(true);
+  }
+
   async function handleUpdateProfile(e) {
     e.preventDefault();
     setProfileBusy(true);
     setProfileMsg("");
     setProfileErr("");
     try {
-      const res = await api.updateProfile({ name: profileName });
+      const res = await api.updateProfile({
+        name: profileName,
+        bio: profileBio,
+        avatarColor: profileColor
+      });
       if (res.token) setToken(res.token);
       setUser(res.user);
-      setProfileName(res.user.name);
-      setProfileMsg("Name updated successfully.");
+      syncProfileFields(res.user);
+      setProfileMsg("Profile updated successfully.");
       setTimeout(() => setProfileMsg(""), 2500);
     } catch (err) {
       setProfileErr(err.message);
@@ -398,6 +496,458 @@ Example: ${current.exampleSentence || ""}`;
       ? "বাংলা শব্দ লিখুন (e.g. আত্মবিশ্বাস)"
       : "Type an English word (e.g. confidence)";
 
+  // ==================== FULL-SCREEN SPLIT AUTH PAGE ====================
+  if (authScreen) {
+    return (
+      <div className="min-h-screen bg-[#eef1f6] p-4 md:p-8 flex items-center justify-center">
+        <div className="grid w-full max-w-5xl overflow-hidden rounded-2xl bg-white shadow-2xl md:grid-cols-2">
+          {/* LEFT SIDE: FORM */}
+          <div className="flex flex-col justify-center px-8 py-10 md:px-14">
+            <div className="mb-8 flex items-center justify-between">
+              <div
+                onClick={() => setAuthScreen(false)}
+                className="flex cursor-pointer items-center gap-2"
+              >
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1a73e8] text-sm font-extrabold text-white">
+                  W
+                </div>
+                <span className="text-lg font-bold tracking-tight text-[#1a73e8]">
+                  wordvault
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAuthScreen(false)}
+                className="text-xs font-medium text-gray-400 hover:text-gray-700"
+              >
+                ← Back to app
+              </button>
+            </div>
+
+            {authMode === "login" && (
+              <>
+                <h1 className="text-2xl font-bold text-[#202124]">
+                  Log in to your Account
+                </h1>
+                <p className="mt-1 text-sm text-gray-500">
+                  Welcome back! Select method to log in:
+                </p>
+
+                <div className="mt-6 grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAuthNotice(
+                        "Social login is not configured in this deployment. Use email/password below."
+                      )
+                    }
+                    className="flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  >
+                    <GoogleLogo />
+                    Google
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAuthNotice(
+                        "Social login is not configured in this deployment. Use email/password below."
+                      )
+                    }
+                    className="flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  >
+                    <FacebookLogo />
+                    Facebook
+                  </button>
+                </div>
+
+                <div className="my-6 flex items-center gap-3">
+                  <div className="h-px flex-1 bg-gray-200" />
+                  <span className="text-xs text-gray-400">
+                    or continue with email
+                  </span>
+                  <div className="h-px flex-1 bg-gray-200" />
+                </div>
+              </>
+            )}
+
+            {authMode === "register" && (
+              <>
+                <h1 className="text-2xl font-bold text-[#202124]">
+                  Create your Account
+                </h1>
+                <p className="mt-1 text-sm text-gray-500">
+                  Start building your BCS vocabulary vault today.
+                </p>
+                <div className="mt-6" />
+              </>
+            )}
+
+            {authMode === "forgot" && (
+              <>
+                <h1 className="text-2xl font-bold text-[#202124]">
+                  Forgot Password?
+                </h1>
+                <p className="mt-1 text-sm text-gray-500">
+                  Enter your registered email to generate a 15-minute reset token.
+                </p>
+                <div className="mt-6" />
+              </>
+            )}
+
+            {authMode === "reset" && (
+              <>
+                <h1 className="text-2xl font-bold text-[#202124]">
+                  Reset Password
+                </h1>
+                <p className="mt-1 text-sm text-gray-500">
+                  Enter the reset token and choose a new password.
+                </p>
+                <div className="mt-6" />
+              </>
+            )}
+
+            {authNotice && (
+              <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
+                {authNotice}
+              </div>
+            )}
+            {authError && (
+              <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                {authError}
+              </div>
+            )}
+
+            {/* LOGIN / REGISTER FORM */}
+            {(authMode === "login" || authMode === "register") && (
+              <form onSubmit={handleAuthSubmit} className="space-y-3">
+                {authMode === "register" && (
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                      <UserIcon />
+                    </span>
+                    <input
+                      required
+                      value={authForm.name}
+                      onChange={(e) =>
+                        setAuthForm({ ...authForm, name: e.target.value })
+                      }
+                      placeholder="Full name"
+                      className="w-full rounded-lg border border-gray-200 bg-gray-50/70 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#1a73e8] focus:bg-white"
+                    />
+                  </div>
+                )}
+
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                    <MailIcon />
+                  </span>
+                  <input
+                    required
+                    type="email"
+                    value={authForm.email}
+                    onChange={(e) =>
+                      setAuthForm({ ...authForm, email: e.target.value })
+                    }
+                    placeholder="Email"
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50/70 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#1a73e8] focus:bg-white"
+                  />
+                </div>
+
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                    <LockIcon />
+                  </span>
+                  <input
+                    required
+                    type={showPassword ? "text" : "password"}
+                    minLength={6}
+                    value={authForm.password}
+                    onChange={(e) =>
+                      setAuthForm({ ...authForm, password: e.target.value })
+                    }
+                    placeholder="Password"
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50/70 py-2.5 pl-10 pr-10 text-sm outline-none focus:border-[#1a73e8] focus:bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((s) => !s)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
+                  >
+                    {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between pt-1 text-xs">
+                  <label className="flex cursor-pointer items-center gap-2 text-gray-600">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                      className="h-4 w-4 rounded border-gray-300 accent-[#1a73e8]"
+                    />
+                    Remember me
+                  </label>
+
+                  {authMode === "login" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode("forgot");
+                        setAuthError("");
+                        setAuthNotice("");
+                        setForgotEmail(authForm.email || "");
+                      }}
+                      className="font-medium text-[#1a73e8] hover:underline"
+                    >
+                      Forgot Password?
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={authBusy}
+                  className="mt-2 w-full rounded-lg bg-[#1667d9] py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#1256b8] disabled:opacity-50"
+                >
+                  {authBusy
+                    ? "Please wait…"
+                    : authMode === "login"
+                    ? "Log in"
+                    : "Create account"}
+                </button>
+              </form>
+            )}
+
+            {/* FORGOT PASSWORD FORM */}
+            {authMode === "forgot" && (
+              <form onSubmit={handleForgotSubmit} className="space-y-3">
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                    <MailIcon />
+                  </span>
+                  <input
+                    required
+                    type="email"
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    placeholder="Registered email"
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50/70 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#1a73e8] focus:bg-white"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={authBusy}
+                  className="w-full rounded-lg bg-[#1667d9] py-2.5 text-sm font-semibold text-white hover:bg-[#1256b8] disabled:opacity-50"
+                >
+                  {authBusy ? "Generating token…" : "Generate reset token"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode("login");
+                    setAuthError("");
+                    setAuthNotice("");
+                  }}
+                  className="w-full text-center text-xs font-medium text-gray-500 hover:text-gray-800"
+                >
+                  ← Back to login
+                </button>
+              </form>
+            )}
+
+            {/* RESET PASSWORD FORM */}
+            {authMode === "reset" && (
+              <form onSubmit={handleResetSubmit} className="space-y-3">
+                {generatedToken && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                    <div className="font-semibold">Your reset token (valid 15 min):</div>
+                    <div className="mt-1 break-all rounded bg-white/80 p-2 font-mono text-[11px] border border-amber-200">
+                      {generatedToken}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigator.clipboard.writeText(generatedToken)}
+                      className="mt-1 text-[11px] font-semibold text-amber-800 underline"
+                    >
+                      Copy token
+                    </button>
+                  </div>
+                )}
+
+                <div>
+                  <label className="text-xs font-medium text-gray-600">Email</label>
+                  <input
+                    type="email"
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    placeholder="Registered email"
+                    className="mt-1 w-full rounded-lg border border-gray-200 bg-gray-50/70 px-3 py-2.5 text-sm outline-none focus:border-[#1a73e8] focus:bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-medium text-gray-600">Reset token</label>
+                  <input
+                    required
+                    value={resetTokenInput}
+                    onChange={(e) => setResetTokenInput(e.target.value)}
+                    placeholder="Paste reset token"
+                    className="mt-1 w-full rounded-lg border border-gray-200 bg-gray-50/70 px-3 py-2.5 font-mono text-xs outline-none focus:border-[#1a73e8] focus:bg-white"
+                  />
+                </div>
+
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                    <LockIcon />
+                  </span>
+                  <input
+                    required
+                    type={showPassword ? "text" : "password"}
+                    minLength={6}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="New password (min 6 chars)"
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50/70 py-2.5 pl-10 pr-10 text-sm outline-none focus:border-[#1a73e8] focus:bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((s) => !s)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
+                  >
+                    {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+                  </button>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={authBusy}
+                  className="w-full rounded-lg bg-[#1667d9] py-2.5 text-sm font-semibold text-white hover:bg-[#1256b8] disabled:opacity-50"
+                >
+                  {authBusy ? "Resetting…" : "Reset password"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode("login");
+                    setAuthError("");
+                  }}
+                  className="w-full text-center text-xs font-medium text-gray-500 hover:text-gray-800"
+                >
+                  ← Back to login
+                </button>
+              </form>
+            )}
+
+            <div className="mt-6 text-center text-xs text-gray-500">
+              {authMode === "login" ? (
+                <>
+                  Don't have an account?{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode("register");
+                      setAuthError("");
+                      setAuthNotice("");
+                    }}
+                    className="font-semibold text-[#1a73e8] hover:underline"
+                  >
+                    Create an account
+                  </button>
+                </>
+              ) : (
+                <>
+                  Already have an account?{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode("login");
+                      setAuthError("");
+                      setAuthNotice("");
+                    }}
+                    className="font-semibold text-[#1a73e8] hover:underline"
+                  >
+                    Log in
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* RIGHT SIDE: BLUE BRAND PANEL (matches screenshot) */}
+          <div className="relative hidden flex-col items-center justify-between bg-[#0b63e5] p-10 text-white md:flex">
+            <div className="flex w-full justify-end">
+              <span className="rounded-full bg-white/15 px-3 py-1 text-xs">
+                WordVault • BCS & Competitive Exams
+              </span>
+            </div>
+
+            {/* Illustration */}
+            <div className="relative flex items-center justify-center py-8">
+              <div className="relative h-64 w-64 rounded-full bg-[#1b73e8]">
+                {/* Connector lines */}
+                <div className="absolute left-16 top-24 h-20 w-28 rounded-lg border-2 border-white/20" />
+                <div className="absolute left-28 top-14 h-32 w-24 rounded-lg border-2 border-white/20" />
+
+                {/* Floating icon circles */}
+                <div className="absolute left-4 top-10 flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-lg">
+                  <SlackLikeIcon />
+                </div>
+                <div className="absolute left-2 top-32 flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-lg">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#1a73e8] text-white text-xs font-bold">
+                    W
+                  </div>
+                </div>
+                <div className="absolute left-8 top-48 flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-lg">
+                  <GoogleLogo />
+                </div>
+
+                {/* Dashboard preview card */}
+                <div className="absolute right-0 top-12 w-40 rounded-xl bg-white p-3 text-gray-800 shadow-2xl">
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-red-400" />
+                    <span className="h-2 w-2 rounded-full bg-yellow-400" />
+                    <span className="h-2 w-2 rounded-full bg-green-400" />
+                  </div>
+                  <div className="mt-2 space-y-2">
+                    {[1, 2, 3].map((i) => (
+                      <div key={i} className="flex items-center gap-2">
+                        <div className="h-6 w-6 rounded-full bg-blue-100 text-[10px] flex items-center justify-center font-bold text-blue-700">
+                          {String.fromCharCode(64 + i)}
+                        </div>
+                        <div className="flex-1">
+                          <div className="h-2 w-16 rounded bg-gray-200" />
+                          <div className="mt-1 h-1.5 w-10 rounded bg-gray-100" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="text-center">
+              <h2 className="text-xl font-bold">
+                Connect with every application.
+              </h2>
+              <p className="mt-2 text-sm text-blue-100">
+                Everything you need in an easily customizable dashboard.
+              </p>
+              <div className="mt-5 flex justify-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-white" />
+                <span className="h-2 w-2 rounded-full bg-white/40" />
+                <span className="h-2 w-2 rounded-full bg-white/40" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ==================== MAIN APP ====================
   return (
     <div className="min-h-screen bg-white text-[#202124] flex flex-col">
       {/* TOP BAR */}
@@ -456,7 +1006,10 @@ Example: ${current.exampleSentence || ""}`;
                   title="Open Profile"
                   className="flex items-center gap-2 rounded-full border border-transparent px-2 py-1 hover:border-gray-200 hover:bg-gray-50"
                 >
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1a73e8] text-sm font-semibold text-white">
+                  <div
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold text-white"
+                    style={{ backgroundColor: user.avatarColor || "#1a73e8" }}
+                  >
                     {(user.name || user.email || "U")[0].toUpperCase()}
                   </div>
                   <span className="hidden text-sm font-medium sm:inline">
@@ -473,21 +1026,13 @@ Example: ${current.exampleSentence || ""}`;
             ) : (
               <>
                 <button
-                  onClick={() => {
-                    setAuthMode("login");
-                    setAuthError("");
-                    setAuthOpen(true);
-                  }}
+                  onClick={() => openAuth("login")}
                   className="rounded-full px-4 py-1.5 text-sm font-medium text-[#1a73e8] hover:bg-blue-50"
                 >
                   Sign in
                 </button>
                 <button
-                  onClick={() => {
-                    setAuthMode("register");
-                    setAuthError("");
-                    setAuthOpen(true);
-                  }}
+                  onClick={() => openAuth("register")}
                   className="rounded-full bg-[#1a73e8] px-4 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-[#1557b0]"
                 >
                   Create account
@@ -534,10 +1079,7 @@ Example: ${current.exampleSentence || ""}`;
               Sign in to keep your personal vocabulary synced everywhere.
             </span>
             <button
-              onClick={() => {
-                setAuthMode("register");
-                setAuthOpen(true);
-              }}
+              onClick={() => openAuth("register")}
               className="rounded-full bg-[#1a73e8] px-3 py-1 text-white font-medium"
             >
               Sign in / Register
@@ -557,7 +1099,7 @@ Example: ${current.exampleSentence || ""}`;
           </div>
         )}
 
-        {/* ================= TAB: TRANSLATE / SEARCH ================= */}
+        {/* TRANSLATE */}
         {tab === "translate" && (
           <>
             <div className="mb-4 flex flex-wrap items-center gap-1 border-b border-gray-200 pb-2 text-sm">
@@ -641,16 +1183,14 @@ Example: ${current.exampleSentence || ""}`;
                   </div>
 
                   <div className="mt-4 flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-gray-500">
-                      <button
-                        type="button"
-                        onClick={() => setWord("")}
-                        className="rounded-full p-2 hover:bg-gray-100"
-                        title="Clear"
-                      >
-                        ✕
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setWord("")}
+                      className="rounded-full p-2 text-gray-500 hover:bg-gray-100"
+                      title="Clear"
+                    >
+                      ✕
+                    </button>
 
                     <button
                       type="submit"
@@ -847,7 +1387,7 @@ Example: ${current.exampleSentence || ""}`;
           </>
         )}
 
-        {/* ================= TAB: HISTORY ================= */}
+        {/* HISTORY */}
         {tab === "history" && (
           <div>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -1050,7 +1590,7 @@ Example: ${current.exampleSentence || ""}`;
           </div>
         )}
 
-        {/* ================= TAB: PDF STUDIO ================= */}
+        {/* PDF STUDIO */}
         {tab === "pdf" && (
           <div className="mx-auto max-w-3xl">
             <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
@@ -1159,7 +1699,7 @@ Example: ${current.exampleSentence || ""}`;
           </div>
         )}
 
-        {/* ================= TAB: PROFILE ================= */}
+        {/* PROFILE */}
         {tab === "profile" && (
           <div className="mx-auto max-w-4xl space-y-6">
             {!user ? (
@@ -1167,28 +1707,22 @@ Example: ${current.exampleSentence || ""}`;
                 <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#1a73e8] text-2xl font-bold text-white">
                   W
                 </div>
-                <h2 className="mt-4 text-2xl font-bold">Sign in to view your profile</h2>
+                <h2 className="mt-4 text-2xl font-bold">
+                  Sign in to view your profile
+                </h2>
                 <p className="mx-auto mt-2 max-w-md text-sm text-gray-600">
                   Create a free account to sync your vocabulary across devices,
-                  track your learning statistics, and access your history anywhere.
+                  track your learning statistics, and edit your profile.
                 </p>
                 <div className="mt-5 flex justify-center gap-3">
                   <button
-                    onClick={() => {
-                      setAuthMode("login");
-                      setAuthError("");
-                      setAuthOpen(true);
-                    }}
+                    onClick={() => openAuth("login")}
                     className="rounded-full border border-[#1a73e8] bg-white px-5 py-2 text-sm font-medium text-[#1a73e8] hover:bg-blue-50"
                   >
                     Sign in
                   </button>
                   <button
-                    onClick={() => {
-                      setAuthMode("register");
-                      setAuthError("");
-                      setAuthOpen(true);
-                    }}
+                    onClick={() => openAuth("register")}
                     className="rounded-full bg-[#1a73e8] px-5 py-2 text-sm font-medium text-white hover:bg-[#1557b0]"
                   >
                     Create account
@@ -1197,13 +1731,24 @@ Example: ${current.exampleSentence || ""}`;
               </div>
             ) : (
               <>
-                {/* Profile header card */}
                 <div className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
-                  <div className="h-24 bg-gradient-to-r from-[#1a73e8] via-indigo-500 to-purple-600" />
+                  <div
+                    className="h-24"
+                    style={{
+                      background: `linear-gradient(90deg, ${
+                        user.avatarColor || "#1a73e8"
+                      }, #4f46e5)`
+                    }}
+                  />
                   <div className="px-6 pb-6">
                     <div className="-mt-10 flex flex-wrap items-end justify-between gap-4">
                       <div className="flex items-end gap-4">
-                        <div className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-white bg-[#1a73e8] text-3xl font-bold text-white shadow-md">
+                        <div
+                          className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-white text-3xl font-bold text-white shadow-md"
+                          style={{
+                            backgroundColor: user.avatarColor || "#1a73e8"
+                          }}
+                        >
                           {(user.name || user.email || "U")[0].toUpperCase()}
                         </div>
                         <div className="pb-1">
@@ -1211,6 +1756,11 @@ Example: ${current.exampleSentence || ""}`;
                             {user.name}
                           </h2>
                           <p className="text-sm text-gray-500">{user.email}</p>
+                          {user.bio && (
+                            <p className="mt-1 max-w-md text-xs text-gray-600">
+                              {user.bio}
+                            </p>
+                          )}
                         </div>
                       </div>
 
@@ -1239,13 +1789,14 @@ Example: ${current.exampleSentence || ""}`;
                       </span>
                       <span>
                         <b>Account status:</b>{" "}
-                        <span className="font-medium text-emerald-600">Active</span>
+                        <span className="font-medium text-emerald-600">
+                          Active
+                        </span>
                       </span>
                     </div>
                   </div>
                 </div>
 
-                {/* Stats cards */}
                 <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
                   <StatCard
                     label="Total Words"
@@ -1270,11 +1821,10 @@ Example: ${current.exampleSentence || ""}`;
                 </div>
 
                 <div className="grid gap-6 md:grid-cols-2">
-                  {/* Update Name */}
                   <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
                     <h3 className="text-lg font-semibold">Edit Profile</h3>
                     <p className="text-xs text-gray-500">
-                      Update your display name.
+                      Update your display name, bio, and avatar color.
                     </p>
 
                     <form onSubmit={handleUpdateProfile} className="mt-4 space-y-3">
@@ -1288,6 +1838,41 @@ Example: ${current.exampleSentence || ""}`;
                           onChange={(e) => setProfileName(e.target.value)}
                           className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#1a73e8]"
                         />
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-medium text-gray-600">
+                          Short Bio
+                        </label>
+                        <textarea
+                          rows={2}
+                          maxLength={240}
+                          value={profileBio}
+                          onChange={(e) => setProfileBio(e.target.value)}
+                          placeholder="e.g. BCS 47 aspirant from Dhaka"
+                          className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#1a73e8]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-medium text-gray-600">
+                          Avatar Color
+                        </label>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {AVATAR_COLORS.map((c) => (
+                            <button
+                              key={c}
+                              type="button"
+                              onClick={() => setProfileColor(c)}
+                              className={`h-8 w-8 rounded-full border-2 ${
+                                profileColor === c
+                                  ? "border-gray-900 scale-110"
+                                  : "border-white shadow"
+                              }`}
+                              style={{ backgroundColor: c }}
+                            />
+                          ))}
+                        </div>
                       </div>
 
                       <div>
@@ -1322,7 +1907,6 @@ Example: ${current.exampleSentence || ""}`;
                     </form>
                   </div>
 
-                  {/* Change Password */}
                   <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
                     <h3 className="text-lg font-semibold">Change Password</h3>
                     <p className="text-xs text-gray-500">
@@ -1389,7 +1973,6 @@ Example: ${current.exampleSentence || ""}`;
                   </div>
                 </div>
 
-                {/* Recent words */}
                 <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <h3 className="text-lg font-semibold">Recently Saved Words</h3>
@@ -1403,7 +1986,7 @@ Example: ${current.exampleSentence || ""}`;
 
                   {!stats?.recentWords?.length ? (
                     <p className="mt-3 text-sm text-gray-500">
-                      No words saved yet. Search a word from the Search & Translate tab.
+                      No words saved yet. Search a word from Search & Translate.
                     </p>
                   ) : (
                     <ul className="mt-3 divide-y divide-gray-100">
@@ -1427,7 +2010,6 @@ Example: ${current.exampleSentence || ""}`;
                   )}
                 </div>
 
-                {/* Logout button */}
                 <div className="flex justify-end">
                   <button
                     onClick={logout}
@@ -1442,133 +2024,14 @@ Example: ${current.exampleSentence || ""}`;
         )}
       </main>
 
-      {/* FOOTER */}
       <footer className="border-t border-gray-200 py-4 text-center text-xs text-gray-400">
         WordVault — Smart Vocabulary Builder for BCS & Competitive Exams
       </footer>
-
-      {/* AUTH MODAL */}
-      {authOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xl font-bold">
-                {authMode === "login" ? "Welcome back" : "Create your account"}
-              </h3>
-              <button
-                onClick={() => setAuthOpen(false)}
-                className="rounded-full p-2 text-gray-500 hover:bg-gray-100"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="mt-4 flex rounded-full bg-gray-100 p-1">
-              <button
-                onClick={() => {
-                  setAuthMode("login");
-                  setAuthError("");
-                }}
-                className={`flex-1 rounded-full py-1.5 text-sm font-medium ${
-                  authMode === "login"
-                    ? "bg-white shadow text-[#1a73e8]"
-                    : "text-gray-600"
-                }`}
-              >
-                Login
-              </button>
-              <button
-                onClick={() => {
-                  setAuthMode("register");
-                  setAuthError("");
-                }}
-                className={`flex-1 rounded-full py-1.5 text-sm font-medium ${
-                  authMode === "register"
-                    ? "bg-white shadow text-[#1a73e8]"
-                    : "text-gray-600"
-                }`}
-              >
-                Register
-              </button>
-            </div>
-
-            <form onSubmit={handleAuthSubmit} className="mt-5 space-y-3">
-              {authMode === "register" && (
-                <div>
-                  <label className="text-xs font-medium text-gray-600">
-                    Full name
-                  </label>
-                  <input
-                    required
-                    value={authForm.name}
-                    onChange={(e) =>
-                      setAuthForm({ ...authForm, name: e.target.value })
-                    }
-                    placeholder="Your name"
-                    className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#1a73e8]"
-                  />
-                </div>
-              )}
-
-              <div>
-                <label className="text-xs font-medium text-gray-600">
-                  Email
-                </label>
-                <input
-                  required
-                  type="email"
-                  value={authForm.email}
-                  onChange={(e) =>
-                    setAuthForm({ ...authForm, email: e.target.value })
-                  }
-                  placeholder="you@example.com"
-                  className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#1a73e8]"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-medium text-gray-600">
-                  Password
-                </label>
-                <input
-                  required
-                  type="password"
-                  minLength={6}
-                  value={authForm.password}
-                  onChange={(e) =>
-                    setAuthForm({ ...authForm, password: e.target.value })
-                  }
-                  placeholder="At least 6 characters"
-                  className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#1a73e8]"
-                />
-              </div>
-
-              {authError && (
-                <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
-                  {authError}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={authBusy}
-                className="w-full rounded-xl bg-[#1a73e8] py-2.5 text-sm font-semibold text-white hover:bg-[#1557b0] disabled:opacity-50"
-              >
-                {authBusy
-                  ? "Please wait…"
-                  : authMode === "login"
-                  ? "Login"
-                  : "Create account"}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
 
-/* ---------- Small reusable UI pieces ---------- */
+/* ---------- Small UI pieces & Icons ---------- */
 
 function StatCard({ label, value, color = "blue" }) {
   const colors = {
@@ -1623,14 +2086,7 @@ function CircleAction({ label, onClick, icon }) {
 
 function TranslateIcon() {
   return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-    >
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
       <path d="M4 5h7M7.5 5v2c0 3.5-2 6.5-4 8M5 10c1.5 2 4 4 7 5" />
       <path d="M13 19l4-9 4 9M14.5 16h5" />
     </svg>
@@ -1639,14 +2095,7 @@ function TranslateIcon() {
 
 function HistoryIcon() {
   return (
-    <svg
-      width="22"
-      height="22"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-    >
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
       <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
       <path d="M3 3v5h5" />
       <path d="M12 7v5l3 2" />
@@ -1656,14 +2105,7 @@ function HistoryIcon() {
 
 function StarIcon() {
   return (
-    <svg
-      width="22"
-      height="22"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-    >
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
       <path d="M12 3l2.9 6 6.6.9-4.8 4.6 1.1 6.5L12 17.8 6.2 21l1.1-6.5L2.5 9.9 9.1 9 12 3z" />
     </svg>
   );
@@ -1671,14 +2113,7 @@ function StarIcon() {
 
 function PdfIcon() {
   return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-    >
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
       <path d="M14 2v6h6" />
       <path d="M8 13h2a2 2 0 0 1 0 4H8v-4zM14 13v4M18 13h-2v4M16 15h2" />
@@ -1688,16 +2123,86 @@ function PdfIcon() {
 
 function ProfileIcon() {
   return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-    >
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
       <circle cx="12" cy="8" r="4" />
       <path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6" />
+    </svg>
+  );
+}
+
+function MailIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 7l9 6 9-6" />
+    </svg>
+  );
+}
+
+function LockIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </svg>
+  );
+}
+
+function UserIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6" />
+    </svg>
+  );
+}
+
+function EyeIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
+function EyeOffIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M3 3l18 18" />
+      <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+      <path d="M9.9 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-3.2 4.2" />
+      <path d="M6.2 6.2A18.6 18.6 0 0 0 2 12s3.5 7 10 7c1.2 0 2.3-.2 3.3-.6" />
+    </svg>
+  );
+}
+
+function GoogleLogo() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 48 48">
+      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.1 17.7 9.5 24 9.5z"/>
+      <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.4c-.5 2.9-2.1 5.4-4.5 7.1l7.1 5.5c4.1-3.8 7.1-9.4 7.1-16.6z"/>
+      <path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.7 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A23.9 23.9 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/>
+      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.1-5.5c-2 1.3-4.6 2.1-8.8 2.1-6.3 0-11.6-3.6-13.5-9l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/>
+    </svg>
+  );
+}
+
+function FacebookLogo() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="#1877F2">
+      <path d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.6 4.5-4.6 1.3 0 2.6.2 2.6.2v2.9h-1.5c-1.5 0-1.9.9-1.9 1.8V12h3.3l-.5 3.5h-2.8v8.4A12 12 0 0 0 24 12z" />
+    </svg>
+  );
+}
+
+function SlackLikeIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+      <circle cx="12" cy="6" r="2.2" fill="#36C5F0" />
+      <circle cx="18" cy="12" r="2.2" fill="#2EB67D" />
+      <circle cx="12" cy="18" r="2.2" fill="#ECB22E" />
+      <circle cx="6" cy="12" r="2.2" fill="#E01E5A" />
     </svg>
   );
 }

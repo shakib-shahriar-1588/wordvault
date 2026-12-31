@@ -1,6 +1,7 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import crypto from "crypto";
 import User from "../models/User.js";
 import Word from "../models/Word.js";
 import { optionalAuth, requireAuth } from "../middleware/auth.js";
@@ -21,6 +22,8 @@ function publicUser(user) {
     id: user._id,
     name: user.name,
     email: user.email,
+    bio: user.bio || "",
+    avatarColor: user.avatarColor || "#1a73e8",
     createdAt: user.createdAt
   };
 }
@@ -110,16 +113,23 @@ router.get("/me", requireAuth, async (req, res) => {
 // PUT /api/auth/profile
 router.put("/profile", requireAuth, async (req, res) => {
   try {
-    const { name } = req.body || {};
+    const { name, bio, avatarColor } = req.body || {};
     if (!name || !String(name).trim()) {
       return res.status(400).json({ error: "Name is required" });
     }
 
-    const user = await User.findByIdAndUpdate(
-      req.user.id,
-      { name: String(name).trim() },
-      { new: true }
-    ).select("-passwordHash");
+    const update = {
+      name: String(name).trim(),
+      bio: bio !== undefined ? String(bio).slice(0, 240).trim() : undefined
+    };
+
+    if (avatarColor && /^#[0-9A-Fa-f]{6}$/.test(String(avatarColor))) {
+      update.avatarColor = String(avatarColor);
+    }
+
+    const user = await User.findByIdAndUpdate(req.user.id, update, {
+      new: true
+    }).select("-passwordHash");
 
     if (!user) return res.status(404).json({ error: "User not found" });
 
@@ -156,6 +166,72 @@ router.put("/password", requireAuth, async (req, res) => {
     res.json({ ok: true, message: "Password updated successfully" });
   } catch (e) {
     console.error("password update error:", e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// POST /api/auth/forgot-password
+// Generates a 15-minute reset token. Returns token in response so it works
+// without SMTP configured. Wire Nodemailer/SendGrid here if you want emails.
+router.post("/forgot-password", async (req, res) => {
+  try {
+    const { email } = req.body || {};
+    if (!email?.trim()) {
+      return res.status(400).json({ error: "Email is required" });
+    }
+
+    const cleanEmail = String(email).trim().toLowerCase();
+    const user = await User.findOne({ email: cleanEmail });
+    if (!user) {
+      return res.status(404).json({ error: "No account found with this email" });
+    }
+
+    const resetToken = crypto.randomBytes(24).toString("hex");
+    user.resetToken = resetToken;
+    user.resetTokenExpires = new Date(Date.now() + 15 * 60 * 1000);
+    await user.save();
+
+    res.json({
+      ok: true,
+      message: "Reset token generated. Valid for 15 minutes.",
+      resetToken
+    });
+  } catch (e) {
+    console.error("forgot-password error:", e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// POST /api/auth/reset-password
+router.post("/reset-password", async (req, res) => {
+  try {
+    const { email, token, newPassword } = req.body || {};
+    if (!token?.trim() || !newPassword) {
+      return res.status(400).json({ error: "Token and new password are required" });
+    }
+    if (String(newPassword).length < 6) {
+      return res.status(400).json({ error: "New password must be at least 6 characters" });
+    }
+
+    const query = { resetToken: String(token).trim() };
+    if (email?.trim()) query.email = String(email).trim().toLowerCase();
+
+    const user = await User.findOne(query);
+    if (!user) {
+      return res.status(400).json({ error: "Invalid or already used reset token" });
+    }
+    if (!user.resetTokenExpires || user.resetTokenExpires < new Date()) {
+      return res.status(400).json({ error: "Reset token has expired" });
+    }
+
+    user.passwordHash = await bcrypt.hash(String(newPassword), 10);
+    user.resetToken = null;
+    user.resetTokenExpires = null;
+    await user.save();
+
+    res.json({ ok: true, message: "Password reset successful. You can now log in." });
+  } catch (e) {
+    console.error("reset-password error:", e);
     res.status(500).json({ error: e.message });
   }
 });
