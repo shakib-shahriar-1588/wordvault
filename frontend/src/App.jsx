@@ -77,7 +77,7 @@ export default function App() {
 
   // Auth state
   const [user, setUser] = useState(null);
-  const [authScreen, setAuthScreen] = useState(false); // full-screen split login page
+  const [authScreen, setAuthScreen] = useState(false);
   const [authMode, setAuthMode] = useState("login"); // login | register | forgot | reset
   const [authForm, setAuthForm] = useState({ name: "", email: "", password: "" });
   const [rememberMe, setRememberMe] = useState(true);
@@ -168,14 +168,12 @@ export default function App() {
     setProfileColor(u?.avatarColor || "#1a73e8");
   }
 
-  // Load history
   useEffect(() => {
     if (tab !== "history" && tab !== "pdf") return;
     loadHistory();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, range, user]);
 
-  // Load profile stats
   useEffect(() => {
     if (tab !== "profile") return;
     setStatsLoading(true);
@@ -530,43 +528,9 @@ Example: ${current.exampleSentence || ""}`;
                   Log in to your Account
                 </h1>
                 <p className="mt-1 text-sm text-gray-500">
-                  Welcome back! Select method to log in:
+                  Welcome back! Enter your email and password to continue.
                 </p>
-
-                <div className="mt-6 grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setAuthNotice(
-                        "Social login is not configured in this deployment. Use email/password below."
-                      )
-                    }
-                    className="flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                  >
-                    <GoogleLogo />
-                    Google
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setAuthNotice(
-                        "Social login is not configured in this deployment. Use email/password below."
-                      )
-                    }
-                    className="flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                  >
-                    <FacebookLogo />
-                    Facebook
-                  </button>
-                </div>
-
-                <div className="my-6 flex items-center gap-3">
-                  <div className="h-px flex-1 bg-gray-200" />
-                  <span className="text-xs text-gray-400">
-                    or continue with email
-                  </span>
-                  <div className="h-px flex-1 bg-gray-200" />
-                </div>
+                <div className="mt-6" />
               </>
             )}
 
@@ -617,7 +581,7 @@ Example: ${current.exampleSentence || ""}`;
               </div>
             )}
 
-            {/* LOGIN / REGISTER FORM */}
+            {/* LOGIN / REGISTER FORM (Social buttons removed) */}
             {(authMode === "login" || authMode === "register") && (
               <form onSubmit={handleAuthSubmit} className="space-y-3">
                 {authMode === "register" && (
@@ -876,7 +840,7 @@ Example: ${current.exampleSentence || ""}`;
             </div>
           </div>
 
-          {/* RIGHT SIDE: BLUE BRAND PANEL (matches screenshot) */}
+          {/* RIGHT SIDE: WORDVAULT-RELEVANT BLUE PANEL */}
           <div className="relative hidden flex-col items-center justify-between bg-[#0b63e5] p-10 text-white md:flex">
             <div className="flex w-full justify-end">
               <span className="rounded-full bg-white/15 px-3 py-1 text-xs">
@@ -884,56 +848,89 @@ Example: ${current.exampleSentence || ""}`;
               </span>
             </div>
 
-            {/* Illustration */}
-            <div className="relative flex items-center justify-center py-8">
-              <div className="relative h-64 w-64 rounded-full bg-[#1b73e8]">
-                {/* Connector lines */}
-                <div className="absolute left-16 top-24 h-20 w-28 rounded-lg border-2 border-white/20" />
-                <div className="absolute left-28 top-14 h-32 w-24 rounded-lg border-2 border-white/20" />
+            {/* Relevant Vocabulary Illustration */}
+            <div className="relative flex w-full items-center justify-center py-6">
+              <div className="relative flex h-72 w-full max-w-[340px] items-center justify-center rounded-full bg-[#1b73e8]/80">
+                {/* Background connector rings */}
+                <div className="absolute inset-8 rounded-full border border-white/15" />
+                <div className="absolute inset-16 rounded-full border border-white/10" />
 
-                {/* Floating icon circles */}
-                <div className="absolute left-4 top-10 flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-lg">
-                  <SlackLikeIcon />
+                {/* Left floating badges */}
+                <div className="absolute left-0 top-8 flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0b63e5] shadow-xl">
+                  <span className="font-bengali text-base font-bold">অ</span>
                 </div>
-                <div className="absolute left-2 top-32 flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-lg">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#1a73e8] text-white text-xs font-bold">
-                    W
-                  </div>
+                <div className="absolute left-2 top-28 flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0b63e5] shadow-xl">
+                  <span className="text-xs font-extrabold">EN⇄বাং</span>
                 </div>
-                <div className="absolute left-8 top-48 flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-lg">
-                  <GoogleLogo />
+                <div className="absolute left-4 bottom-6 flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0b63e5] shadow-xl">
+                  <span className="text-[10px] font-extrabold leading-tight">A4<br />PDF</span>
                 </div>
 
-                {/* Dashboard preview card */}
-                <div className="absolute right-0 top-12 w-40 rounded-xl bg-white p-3 text-gray-800 shadow-2xl">
-                  <div className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-red-400" />
-                    <span className="h-2 w-2 rounded-full bg-yellow-400" />
-                    <span className="h-2 w-2 rounded-full bg-green-400" />
-                  </div>
-                  <div className="mt-2 space-y-2">
-                    {[1, 2, 3].map((i) => (
-                      <div key={i} className="flex items-center gap-2">
-                        <div className="h-6 w-6 rounded-full bg-blue-100 text-[10px] flex items-center justify-center font-bold text-blue-700">
-                          {String.fromCharCode(64 + i)}
-                        </div>
-                        <div className="flex-1">
-                          <div className="h-2 w-16 rounded bg-gray-200" />
-                          <div className="mt-1 h-1.5 w-10 rounded bg-gray-100" />
-                        </div>
+                {/* Main WordVault vocabulary card */}
+                <div className="ml-8 w-56 rounded-2xl bg-white p-4 text-gray-800 shadow-2xl">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <div className="text-base font-extrabold text-gray-900">
+                        benevolent
                       </div>
+                      <span className="mt-1 inline-block rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-[#1a73e8]">
+                        adjective
+                      </span>
+                    </div>
+                    <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[9px] font-bold text-indigo-700">
+                      POS
+                    </span>
+                  </div>
+
+                  <div className="mt-3 rounded-lg bg-blue-50/80 p-2.5">
+                    <div className="text-[9px] font-bold uppercase tracking-wide text-gray-400">
+                      বাংলা অর্থ
+                    </div>
+                    <div className="font-bengali mt-0.5 text-sm font-bold text-[#1a73e8]">
+                      দয়ালু, পরোপকারী, হিতৈষী
+                    </div>
+                  </div>
+
+                  <div className="mt-2.5 flex flex-wrap gap-1">
+                    {["kind", "generous", "charitable"].map((s) => (
+                      <span
+                        key={s}
+                        className="rounded bg-emerald-50 px-1.5 py-0.5 text-[9px] font-medium text-emerald-700"
+                      >
+                        {s}
+                      </span>
                     ))}
+                  </div>
+
+                  <div className="mt-2.5 border-t border-gray-100 pt-2 text-[10px] italic text-gray-600">
+                    “The <strong className="font-bold not-italic text-gray-900">benevolent</strong> man helped everyone.”
+                  </div>
+                </div>
+
+                {/* Small floating PDF grid preview */}
+                <div className="absolute -right-1 bottom-2 rounded-lg bg-white/95 p-2 text-[#0b63e5] shadow-xl">
+                  <div className="grid grid-cols-2 gap-1">
+                    {[1, 2, 3, 4, 5, 6].map((n) => (
+                      <div
+                        key={n}
+                        className="h-3 w-5 rounded-sm bg-blue-100"
+                      />
+                    ))}
+                  </div>
+                  <div className="mt-1 text-center text-[8px] font-bold">
+                    6 / A4 page
                   </div>
                 </div>
               </div>
             </div>
 
             <div className="text-center">
-              <h2 className="text-xl font-bold">
-                Connect with every application.
+              <h2 className="text-xl font-bold leading-snug">
+                Master English Vocabulary for BCS & Competitive Exams.
               </h2>
               <p className="mt-2 text-sm text-blue-100">
-                Everything you need in an easily customizable dashboard.
+                Instant Bengali meanings, synonyms, antonyms, POS
+                transformations, auto history & printable A4 PDF study sheets.
               </p>
               <div className="mt-5 flex justify-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-white" />
@@ -2173,36 +2170,6 @@ function EyeOffIcon() {
       <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
       <path d="M9.9 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-3.2 4.2" />
       <path d="M6.2 6.2A18.6 18.6 0 0 0 2 12s3.5 7 10 7c1.2 0 2.3-.2 3.3-.6" />
-    </svg>
-  );
-}
-
-function GoogleLogo() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 48 48">
-      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.1 17.7 9.5 24 9.5z"/>
-      <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.4c-.5 2.9-2.1 5.4-4.5 7.1l7.1 5.5c4.1-3.8 7.1-9.4 7.1-16.6z"/>
-      <path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.7 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A23.9 23.9 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/>
-      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.1-5.5c-2 1.3-4.6 2.1-8.8 2.1-6.3 0-11.6-3.6-13.5-9l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/>
-    </svg>
-  );
-}
-
-function FacebookLogo() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="#1877F2">
-      <path d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.6 4.5-4.6 1.3 0 2.6.2 2.6.2v2.9h-1.5c-1.5 0-1.9.9-1.9 1.8V12h3.3l-.5 3.5h-2.8v8.4A12 12 0 0 0 24 12z" />
-    </svg>
-  );
-}
-
-function SlackLikeIcon() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-      <circle cx="12" cy="6" r="2.2" fill="#36C5F0" />
-      <circle cx="18" cy="12" r="2.2" fill="#2EB67D" />
-      <circle cx="12" cy="18" r="2.2" fill="#ECB22E" />
-      <circle cx="6" cy="12" r="2.2" fill="#E01E5A" />
     </svg>
   );
 }
