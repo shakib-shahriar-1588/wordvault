@@ -57,6 +57,25 @@ function levenshtein(a, b) {
   return dp[m][n];
 }
 
+function speakWord(text) {
+  if (!text) return;
+  if (!("speechSynthesis" in window)) {
+    alert("Speech synthesis is not supported in this browser.");
+    return;
+  }
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(String(text));
+    const isBengali = /[\u0980-\u09FF]/.test(String(text));
+    utter.lang = isBengali ? "bn-BD" : "en-US";
+    utter.rate = 0.92;
+    utter.pitch = 1;
+    window.speechSynthesis.speak(utter);
+  } catch {
+    // ignore
+  }
+}
+
 function renderBoldSentence(sentence, targets = []) {
   const text = String(sentence || "").replace(/\*\*/g, "");
   const words = targets
@@ -97,7 +116,7 @@ function renderBoldSentence(sentence, targets = []) {
 export default function App() {
   const [tab, setTab] = useState("translate");
 
-  // Theme: default LIGHT; user can explicitly choose dark
+  // Theme: default LIGHT
   const [theme, setTheme] = useState(() => {
     return localStorage.getItem("wv_theme") === "dark" ? "dark" : "light";
   });
@@ -121,7 +140,7 @@ export default function App() {
   const [sourceLang, setSourceLang] = useState("auto");
   const [targetLang, setTargetLang] = useState("bn");
 
-  // Auth state — hydrate from localStorage so logged-in UI appears instantly
+  // Auth state
   const [user, setUser] = useState(() => getStoredUser());
   const [authScreen, setAuthScreen] = useState(false);
   const [authMode, setAuthMode] = useState("login");
@@ -132,13 +151,13 @@ export default function App() {
   const [authError, setAuthError] = useState("");
   const [authNotice, setAuthNotice] = useState("");
 
-  // Forgot / Reset state
+  // Forgot / Reset
   const [forgotEmail, setForgotEmail] = useState("");
   const [resetTokenInput, setResetTokenInput] = useState("");
   const [generatedToken, setGeneratedToken] = useState("");
   const [newPassword, setNewPassword] = useState("");
 
-  // Search / Translate
+  // Search
   const [word, setWord] = useState("");
   const [busy, setBusy] = useState(false);
   const [current, setCurrent] = useState(null);
@@ -173,7 +192,7 @@ export default function App() {
   const [stats, setStats] = useState(null);
   const [statsLoading, setStatsLoading] = useState(false);
 
-  // Restore logged-in user on load — stay logged in until manual Logout
+  // Restore user — stay logged in until manual Logout
   useEffect(() => {
     const remembered = getRememberedEmail();
     if (remembered) {
@@ -316,7 +335,10 @@ export default function App() {
       });
       setCurrent(saved);
       setWord("");
-      if (tab === "history" || tab === "pdf") loadHistory();
+      // Always refresh list so duplicate disappears and updated word is at front
+      loadHistory();
+      // Auto-pronounce when result arrives (optional; remove if you prefer click-only)
+      // speakWord(saved.word);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -546,7 +568,6 @@ Example: ${current.exampleSentence || ""}`;
     );
   }, [items, localQuery]);
 
-  // Client-side "Did you mean?" suggestion from quick words + saved history
   const liveSuggestion = useMemo(() => {
     const q = word.trim().toLowerCase();
     if (q.length < 3 || !/^[a-z\s-]+$/i.test(q)) return "";
@@ -583,7 +604,7 @@ Example: ${current.exampleSentence || ""}`;
       ? "বাংলা শব্দ লিখুন (e.g. আত্মবিশ্বাস)"
       : "Type an English word (e.g. confidence)";
 
-  // ==================== FULL-SCREEN SPLIT AUTH PAGE ====================
+  // ==================== AUTH SCREEN ====================
   if (authScreen) {
     return (
       <div className="min-h-screen bg-[#eef1f6] p-4 md:p-8 flex items-center justify-center dark:bg-[#070d19]">
@@ -1027,8 +1048,8 @@ Example: ${current.exampleSentence || ""}`;
               </h2>
               <p className="mt-2 text-sm text-blue-100">
                 Instant Bengali meanings, synonyms, antonyms, POS
-                transformations, auto-correct spelling, auto history & printable
-                A4 PDF study sheets.
+                transformations, pronunciation, auto-correct spelling, auto
+                history & printable A4 PDF study sheets.
               </p>
               <div className="mt-5 flex justify-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-white" />
@@ -1222,7 +1243,6 @@ Example: ${current.exampleSentence || ""}`;
                     }`}
                   />
 
-                  {/* Client-side "Did you mean?" suggestion */}
                   {liveSuggestion && (
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-amber-700 dark:text-amber-300">
                       <span>Did you mean:</span>
@@ -1280,8 +1300,8 @@ Example: ${current.exampleSentence || ""}`;
                     </div>
                     <p className="mt-2 text-sm text-gray-500 dark:text-slate-300">
                       Enter a word on the left. You will get meanings, synonyms,
-                      antonyms, parts of speech, transformations, auto-correct
-                      spelling, and an example sentence.
+                      antonyms, parts of speech, transformations, pronunciation,
+                      auto-correct spelling, and an example sentence.
                     </p>
                   </div>
                 )}
@@ -1299,8 +1319,21 @@ Example: ${current.exampleSentence || ""}`;
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="text-3xl font-bold text-[#202124] dark:text-white">
-                          {current.word}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="text-3xl font-bold text-[#202124] dark:text-white">
+                            {current.word}
+                          </div>
+
+                          {/* Speaker / Pronunciation button */}
+                          <button
+                            type="button"
+                            onClick={() => speakWord(current.word)}
+                            title="Pronounce word"
+                            aria-label="Pronounce word"
+                            className="flex h-10 w-10 items-center justify-center rounded-full border border-blue-200 bg-blue-50 text-[#1a73e8] shadow-sm transition hover:bg-blue-100 dark:border-blue-700 dark:bg-blue-950/70 dark:text-blue-200 dark:hover:bg-blue-900"
+                          >
+                            <SpeakerIcon />
+                          </button>
                         </div>
 
                         {current.wasCorrected && (
@@ -1345,8 +1378,18 @@ Example: ${current.exampleSentence || ""}`;
                     </div>
 
                     <div className="mt-3 rounded-xl bg-white p-4 shadow-sm dark:border dark:border-slate-700 dark:bg-slate-800/80">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400">
-                        বাংলা অর্থ (Bengali Meaning)
+                      <div className="flex items-center justify-between">
+                        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400">
+                          বাংলা অর্থ (Bengali Meaning)
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => speakWord(current.bengaliMeaning)}
+                          title="Pronounce Bengali meaning"
+                          className="rounded-full p-1.5 text-[#1a73e8] hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-slate-700"
+                        >
+                          <SpeakerIcon size={15} />
+                        </button>
                       </div>
                       <div className="font-bengali mt-1 text-2xl font-semibold text-[#1a73e8] dark:text-sky-300">
                         {current.bengaliMeaning}
@@ -1442,8 +1485,22 @@ Example: ${current.exampleSentence || ""}`;
                     </div>
 
                     <div className="mt-3 rounded-xl bg-white p-3 shadow-sm dark:border dark:border-slate-700 dark:bg-slate-800/80">
-                      <div className="text-xs font-semibold text-gray-500 dark:text-slate-400">
-                        Example Sentence
+                      <div className="flex items-center justify-between">
+                        <div className="text-xs font-semibold text-gray-500 dark:text-slate-400">
+                          Example Sentence
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            speakWord(
+                              String(current.exampleSentence || "").replace(/\*\*/g, "")
+                            )
+                          }
+                          title="Read example sentence"
+                          className="rounded-full p-1.5 text-[#1a73e8] hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-slate-700"
+                        >
+                          <SpeakerIcon size={15} />
+                        </button>
                       </div>
                       <div className="mt-1 text-sm italic text-gray-700 dark:text-slate-200">
                         “
@@ -1574,9 +1631,19 @@ Example: ${current.exampleSentence || ""}`;
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-                          {w.word}
-                        </h3>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                            {w.word}
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => speakWord(w.word)}
+                            title="Pronounce word"
+                            className="rounded-full p-1.5 text-[#1a73e8] hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-slate-700"
+                          >
+                            <SpeakerIcon size={15} />
+                          </button>
+                        </div>
 
                         {w.wasCorrected && (
                           <div className="mt-1 inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-900 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-100">
@@ -2084,6 +2151,25 @@ function CircleAction({ label, onClick, icon }) {
         {label}
       </span>
     </button>
+  );
+}
+
+function SpeakerIcon({ size = 18 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+    </svg>
   );
 }
 

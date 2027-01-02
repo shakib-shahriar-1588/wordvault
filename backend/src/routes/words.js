@@ -37,12 +37,25 @@ router.post("/search", async (req, res) => {
     }
 
     const enriched = await enrichWord(word, { sourceLang, targetLang });
+    const owner = ownerFilter(req);
+
+    // Remove previous record of the same word for this user/session
+    // so the new search replaces it and moves to the front/top.
+    await Word.deleteMany({
+      ...owner,
+      $or: [
+        { word: enriched.word },
+        { originalWord: String(word).trim().toLowerCase() }
+      ]
+    });
+
     const saved = await Word.create({
       ...enriched,
       sourceLang,
       targetLang,
       userId: req.user?.id || null,
-      sessionId: req.headers["x-session-id"] || "anonymous"
+      sessionId: req.headers["x-session-id"] || "anonymous",
+      createdAt: new Date()
     });
 
     res.status(201).json(saved);
