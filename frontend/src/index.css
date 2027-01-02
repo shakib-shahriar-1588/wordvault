@@ -1,14 +1,26 @@
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   font-family: "Inter", system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
 }
 
 body {
   margin: 0;
   background: #ffffff;
   color: #202124;
+}
+
+html.dark body {
+  background: #0b1120;
+  color: #f8fafc;
 }
 
 .font-bengali {
@@ -23,6 +35,12 @@ body {
   background: #dadce0;
   border-radius: 999px;
 }
+html.dark ::-webkit-scrollbar-thumb {
+  background: #475569;
+}
 ::-webkit-scrollbar-thumb:hover {
   background: #bdc1c6;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
 }

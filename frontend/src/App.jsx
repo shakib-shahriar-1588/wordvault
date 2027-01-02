@@ -56,7 +56,10 @@ function renderBoldSentence(sentence, targets = []) {
     const parts = text.split(re);
     return parts.map((part, i) =>
       i % 2 === 1 ? (
-        <strong key={i} className="font-bold not-italic text-gray-900">
+        <strong
+          key={i}
+          className="font-extrabold not-italic text-gray-950 dark:text-white"
+        >
           {part}
         </strong>
       ) : (
@@ -70,6 +73,30 @@ function renderBoldSentence(sentence, targets = []) {
 
 export default function App() {
   const [tab, setTab] = useState("translate");
+
+  // Theme: light | dark
+  const [theme, setTheme] = useState(() => {
+    const saved = localStorage.getItem("wv_theme");
+    if (saved === "dark" || saved === "light") return saved;
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "dark") {
+      root.classList.add("dark");
+    } else {
+      root.classList.remove("dark");
+    }
+    root.style.colorScheme = theme;
+    localStorage.setItem("wv_theme", theme);
+  }, [theme]);
+
+  function toggleTheme() {
+    setTheme((t) => (t === "dark" ? "light" : "dark"));
+  }
 
   // Language selection
   const [sourceLang, setSourceLang] = useState("auto");
@@ -497,8 +524,8 @@ Example: ${current.exampleSentence || ""}`;
   // ==================== FULL-SCREEN SPLIT AUTH PAGE ====================
   if (authScreen) {
     return (
-      <div className="min-h-screen bg-[#eef1f6] p-4 md:p-8 flex items-center justify-center">
-        <div className="grid w-full max-w-5xl overflow-hidden rounded-2xl bg-white shadow-2xl md:grid-cols-2">
+      <div className="min-h-screen bg-[#eef1f6] p-4 md:p-8 flex items-center justify-center dark:bg-[#070d19]">
+        <div className="grid w-full max-w-5xl overflow-hidden rounded-2xl bg-white shadow-2xl md:grid-cols-2 dark:bg-[#111c30] dark:ring-1 dark:ring-slate-700">
           {/* LEFT SIDE: FORM */}
           <div className="flex flex-col justify-center px-8 py-10 md:px-14">
             <div className="mb-8 flex items-center justify-between">
@@ -509,25 +536,29 @@ Example: ${current.exampleSentence || ""}`;
                 <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1a73e8] text-sm font-extrabold text-white">
                   W
                 </div>
-                <span className="text-lg font-bold tracking-tight text-[#1a73e8]">
+                <span className="text-lg font-bold tracking-tight text-[#1a73e8] dark:text-blue-400">
                   wordvault
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setAuthScreen(false)}
-                className="text-xs font-medium text-gray-400 hover:text-gray-700"
-              >
-                ← Back to app
-              </button>
+
+              <div className="flex items-center gap-2">
+                <ThemeToggle theme={theme} onToggle={toggleTheme} compact />
+                <button
+                  type="button"
+                  onClick={() => setAuthScreen(false)}
+                  className="text-xs font-medium text-gray-400 hover:text-gray-700 dark:text-slate-400 dark:hover:text-slate-100"
+                >
+                  ← Back to app
+                </button>
+              </div>
             </div>
 
             {authMode === "login" && (
               <>
-                <h1 className="text-2xl font-bold text-[#202124]">
+                <h1 className="text-2xl font-bold text-[#202124] dark:text-slate-50">
                   Log in to your Account
                 </h1>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-gray-500 dark:text-slate-300">
                   Welcome back! Enter your email and password to continue.
                 </p>
                 <div className="mt-6" />
@@ -536,10 +567,10 @@ Example: ${current.exampleSentence || ""}`;
 
             {authMode === "register" && (
               <>
-                <h1 className="text-2xl font-bold text-[#202124]">
+                <h1 className="text-2xl font-bold text-[#202124] dark:text-slate-50">
                   Create your Account
                 </h1>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-gray-500 dark:text-slate-300">
                   Start building your BCS vocabulary vault today.
                 </p>
                 <div className="mt-6" />
@@ -548,10 +579,10 @@ Example: ${current.exampleSentence || ""}`;
 
             {authMode === "forgot" && (
               <>
-                <h1 className="text-2xl font-bold text-[#202124]">
+                <h1 className="text-2xl font-bold text-[#202124] dark:text-slate-50">
                   Forgot Password?
                 </h1>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-gray-500 dark:text-slate-300">
                   Enter your registered email to generate a 15-minute reset token.
                 </p>
                 <div className="mt-6" />
@@ -560,10 +591,10 @@ Example: ${current.exampleSentence || ""}`;
 
             {authMode === "reset" && (
               <>
-                <h1 className="text-2xl font-bold text-[#202124]">
+                <h1 className="text-2xl font-bold text-[#202124] dark:text-slate-50">
                   Reset Password
                 </h1>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-gray-500 dark:text-slate-300">
                   Enter the reset token and choose a new password.
                 </p>
                 <div className="mt-6" />
@@ -571,22 +602,22 @@ Example: ${current.exampleSentence || ""}`;
             )}
 
             {authNotice && (
-              <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
+              <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800 dark:border-blue-700 dark:bg-blue-950/70 dark:text-blue-200">
                 {authNotice}
               </div>
             )}
             {authError && (
-              <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800 dark:bg-red-950/70 dark:text-red-200">
                 {authError}
               </div>
             )}
 
-            {/* LOGIN / REGISTER FORM (Social buttons removed) */}
+            {/* LOGIN / REGISTER FORM */}
             {(authMode === "login" || authMode === "register") && (
               <form onSubmit={handleAuthSubmit} className="space-y-3">
                 {authMode === "register" && (
                   <div className="relative">
-                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-400">
                       <UserIcon />
                     </span>
                     <input
@@ -596,13 +627,13 @@ Example: ${current.exampleSentence || ""}`;
                         setAuthForm({ ...authForm, name: e.target.value })
                       }
                       placeholder="Full name"
-                      className="w-full rounded-lg border border-gray-200 bg-gray-50/70 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#1a73e8] focus:bg-white"
+                      className="w-full rounded-lg border border-gray-200 bg-gray-50/70 py-2.5 pl-10 pr-3 text-sm text-gray-900 outline-none focus:border-[#1a73e8] focus:bg-white dark:border-slate-600 dark:bg-[#0b1424] dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-blue-400 dark:focus:bg-[#0f1a2e]"
                     />
                   </div>
                 )}
 
                 <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-400">
                     <MailIcon />
                   </span>
                   <input
@@ -613,12 +644,12 @@ Example: ${current.exampleSentence || ""}`;
                       setAuthForm({ ...authForm, email: e.target.value })
                     }
                     placeholder="Email"
-                    className="w-full rounded-lg border border-gray-200 bg-gray-50/70 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#1a73e8] focus:bg-white"
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50/70 py-2.5 pl-10 pr-3 text-sm text-gray-900 outline-none focus:border-[#1a73e8] focus:bg-white dark:border-slate-600 dark:bg-[#0b1424] dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-blue-400 dark:focus:bg-[#0f1a2e]"
                   />
                 </div>
 
                 <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-400">
                     <LockIcon />
                   </span>
                   <input
@@ -630,24 +661,24 @@ Example: ${current.exampleSentence || ""}`;
                       setAuthForm({ ...authForm, password: e.target.value })
                     }
                     placeholder="Password"
-                    className="w-full rounded-lg border border-gray-200 bg-gray-50/70 py-2.5 pl-10 pr-10 text-sm outline-none focus:border-[#1a73e8] focus:bg-white"
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50/70 py-2.5 pl-10 pr-10 text-sm text-gray-900 outline-none focus:border-[#1a73e8] focus:bg-white dark:border-slate-600 dark:bg-[#0b1424] dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-blue-400 dark:focus:bg-[#0f1a2e]"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((s) => !s)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 dark:text-slate-400 dark:hover:text-slate-100"
                   >
                     {showPassword ? <EyeOffIcon /> : <EyeIcon />}
                   </button>
                 </div>
 
                 <div className="flex items-center justify-between pt-1 text-xs">
-                  <label className="flex cursor-pointer items-center gap-2 text-gray-600">
+                  <label className="flex cursor-pointer items-center gap-2 text-gray-600 dark:text-slate-300">
                     <input
                       type="checkbox"
                       checked={rememberMe}
                       onChange={(e) => setRememberMe(e.target.checked)}
-                      className="h-4 w-4 rounded border-gray-300 accent-[#1a73e8]"
+                      className="h-4 w-4 rounded border-gray-300 accent-[#1a73e8] dark:border-slate-600"
                     />
                     Remember me
                   </label>
@@ -661,7 +692,7 @@ Example: ${current.exampleSentence || ""}`;
                         setAuthNotice("");
                         setForgotEmail(authForm.email || "");
                       }}
-                      className="font-medium text-[#1a73e8] hover:underline"
+                      className="font-medium text-[#1a73e8] hover:underline dark:text-blue-400"
                     >
                       Forgot Password?
                     </button>
@@ -671,7 +702,7 @@ Example: ${current.exampleSentence || ""}`;
                 <button
                   type="submit"
                   disabled={authBusy}
-                  className="mt-2 w-full rounded-lg bg-[#1667d9] py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#1256b8] disabled:opacity-50"
+                  className="mt-2 w-full rounded-lg bg-[#1667d9] py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#1256b8] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                 >
                   {authBusy
                     ? "Please wait…"
@@ -686,7 +717,7 @@ Example: ${current.exampleSentence || ""}`;
             {authMode === "forgot" && (
               <form onSubmit={handleForgotSubmit} className="space-y-3">
                 <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-400">
                     <MailIcon />
                   </span>
                   <input
@@ -695,14 +726,14 @@ Example: ${current.exampleSentence || ""}`;
                     value={forgotEmail}
                     onChange={(e) => setForgotEmail(e.target.value)}
                     placeholder="Registered email"
-                    className="w-full rounded-lg border border-gray-200 bg-gray-50/70 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#1a73e8] focus:bg-white"
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50/70 py-2.5 pl-10 pr-3 text-sm text-gray-900 outline-none focus:border-[#1a73e8] focus:bg-white dark:border-slate-600 dark:bg-[#0b1424] dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-blue-400"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={authBusy}
-                  className="w-full rounded-lg bg-[#1667d9] py-2.5 text-sm font-semibold text-white hover:bg-[#1256b8] disabled:opacity-50"
+                  className="w-full rounded-lg bg-[#1667d9] py-2.5 text-sm font-semibold text-white hover:bg-[#1256b8] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                 >
                   {authBusy ? "Generating token…" : "Generate reset token"}
                 </button>
@@ -714,7 +745,7 @@ Example: ${current.exampleSentence || ""}`;
                     setAuthError("");
                     setAuthNotice("");
                   }}
-                  className="w-full text-center text-xs font-medium text-gray-500 hover:text-gray-800"
+                  className="w-full text-center text-xs font-medium text-gray-500 hover:text-gray-800 dark:text-slate-400 dark:hover:text-slate-200"
                 >
                   ← Back to login
                 </button>
@@ -725,15 +756,17 @@ Example: ${current.exampleSentence || ""}`;
             {authMode === "reset" && (
               <form onSubmit={handleResetSubmit} className="space-y-3">
                 {generatedToken && (
-                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                    <div className="font-semibold">Your reset token (valid 15 min):</div>
-                    <div className="mt-1 break-all rounded bg-white/80 p-2 font-mono text-[11px] border border-amber-200">
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-100">
+                    <div className="font-semibold">
+                      Your reset token (valid 15 min):
+                    </div>
+                    <div className="mt-1 break-all rounded border border-amber-200 bg-white/80 p-2 font-mono text-[11px] dark:border-amber-700 dark:bg-slate-900 dark:text-amber-100">
                       {generatedToken}
                     </div>
                     <button
                       type="button"
                       onClick={() => navigator.clipboard.writeText(generatedToken)}
-                      className="mt-1 text-[11px] font-semibold text-amber-800 underline"
+                      className="mt-1 text-[11px] font-semibold underline dark:text-amber-200"
                     >
                       Copy token
                     </button>
@@ -741,29 +774,33 @@ Example: ${current.exampleSentence || ""}`;
                 )}
 
                 <div>
-                  <label className="text-xs font-medium text-gray-600">Email</label>
+                  <label className="text-xs font-medium text-gray-600 dark:text-slate-300">
+                    Email
+                  </label>
                   <input
                     type="email"
                     value={forgotEmail}
                     onChange={(e) => setForgotEmail(e.target.value)}
                     placeholder="Registered email"
-                    className="mt-1 w-full rounded-lg border border-gray-200 bg-gray-50/70 px-3 py-2.5 text-sm outline-none focus:border-[#1a73e8] focus:bg-white"
+                    className="mt-1 w-full rounded-lg border border-gray-200 bg-gray-50/70 px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-[#1a73e8] focus:bg-white dark:border-slate-600 dark:bg-[#0b1424] dark:text-slate-100 dark:placeholder:text-slate-400"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-medium text-gray-600">Reset token</label>
+                  <label className="text-xs font-medium text-gray-600 dark:text-slate-300">
+                    Reset token
+                  </label>
                   <input
                     required
                     value={resetTokenInput}
                     onChange={(e) => setResetTokenInput(e.target.value)}
                     placeholder="Paste reset token"
-                    className="mt-1 w-full rounded-lg border border-gray-200 bg-gray-50/70 px-3 py-2.5 font-mono text-xs outline-none focus:border-[#1a73e8] focus:bg-white"
+                    className="mt-1 w-full rounded-lg border border-gray-200 bg-gray-50/70 px-3 py-2.5 font-mono text-xs text-gray-900 outline-none focus:border-[#1a73e8] focus:bg-white dark:border-slate-600 dark:bg-[#0b1424] dark:text-slate-100 dark:placeholder:text-slate-400"
                   />
                 </div>
 
                 <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-400">
                     <LockIcon />
                   </span>
                   <input
@@ -773,12 +810,12 @@ Example: ${current.exampleSentence || ""}`;
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="New password (min 6 chars)"
-                    className="w-full rounded-lg border border-gray-200 bg-gray-50/70 py-2.5 pl-10 pr-10 text-sm outline-none focus:border-[#1a73e8] focus:bg-white"
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50/70 py-2.5 pl-10 pr-10 text-sm text-gray-900 outline-none focus:border-[#1a73e8] focus:bg-white dark:border-slate-600 dark:bg-[#0b1424] dark:text-slate-100 dark:placeholder:text-slate-400"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((s) => !s)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 dark:text-slate-400 dark:hover:text-slate-100"
                   >
                     {showPassword ? <EyeOffIcon /> : <EyeIcon />}
                   </button>
@@ -787,7 +824,7 @@ Example: ${current.exampleSentence || ""}`;
                 <button
                   type="submit"
                   disabled={authBusy}
-                  className="w-full rounded-lg bg-[#1667d9] py-2.5 text-sm font-semibold text-white hover:bg-[#1256b8] disabled:opacity-50"
+                  className="w-full rounded-lg bg-[#1667d9] py-2.5 text-sm font-semibold text-white hover:bg-[#1256b8] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                 >
                   {authBusy ? "Resetting…" : "Reset password"}
                 </button>
@@ -798,14 +835,14 @@ Example: ${current.exampleSentence || ""}`;
                     setAuthMode("login");
                     setAuthError("");
                   }}
-                  className="w-full text-center text-xs font-medium text-gray-500 hover:text-gray-800"
+                  className="w-full text-center text-xs font-medium text-gray-500 hover:text-gray-800 dark:text-slate-400 dark:hover:text-slate-200"
                 >
                   ← Back to login
                 </button>
               </form>
             )}
 
-            <div className="mt-6 text-center text-xs text-gray-500">
+            <div className="mt-6 text-center text-xs text-gray-500 dark:text-slate-400">
               {authMode === "login" ? (
                 <>
                   Don't have an account?{" "}
@@ -816,7 +853,7 @@ Example: ${current.exampleSentence || ""}`;
                       setAuthError("");
                       setAuthNotice("");
                     }}
-                    className="font-semibold text-[#1a73e8] hover:underline"
+                    className="font-semibold text-[#1a73e8] hover:underline dark:text-blue-400"
                   >
                     Create an account
                   </button>
@@ -831,7 +868,7 @@ Example: ${current.exampleSentence || ""}`;
                       setAuthError("");
                       setAuthNotice("");
                     }}
-                    className="font-semibold text-[#1a73e8] hover:underline"
+                    className="font-semibold text-[#1a73e8] hover:underline dark:text-blue-400"
                   >
                     Log in
                   </button>
@@ -841,21 +878,18 @@ Example: ${current.exampleSentence || ""}`;
           </div>
 
           {/* RIGHT SIDE: WORDVAULT-RELEVANT BLUE PANEL */}
-          <div className="relative hidden flex-col items-center justify-between bg-[#0b63e5] p-10 text-white md:flex">
+          <div className="relative hidden flex-col items-center justify-between bg-[#0b63e5] p-10 text-white md:flex dark:bg-gradient-to-br dark:from-[#0b2a66] dark:via-[#0d3b8f] dark:to-[#10245c]">
             <div className="flex w-full justify-end">
               <span className="rounded-full bg-white/15 px-3 py-1 text-xs">
                 WordVault • BCS & Competitive Exams
               </span>
             </div>
 
-            {/* Relevant Vocabulary Illustration */}
             <div className="relative flex w-full items-center justify-center py-6">
-              <div className="relative flex h-72 w-full max-w-[340px] items-center justify-center rounded-full bg-[#1b73e8]/80">
-                {/* Background connector rings */}
+              <div className="relative flex h-72 w-full max-w-[340px] items-center justify-center rounded-full bg-[#1b73e8]/80 dark:bg-blue-600/30">
                 <div className="absolute inset-8 rounded-full border border-white/15" />
                 <div className="absolute inset-16 rounded-full border border-white/10" />
 
-                {/* Left floating badges */}
                 <div className="absolute left-0 top-8 flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0b63e5] shadow-xl">
                   <span className="font-bengali text-base font-bold">অ</span>
                 </div>
@@ -863,10 +897,13 @@ Example: ${current.exampleSentence || ""}`;
                   <span className="text-xs font-extrabold">EN⇄বাং</span>
                 </div>
                 <div className="absolute left-4 bottom-6 flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0b63e5] shadow-xl">
-                  <span className="text-[10px] font-extrabold leading-tight">A4<br />PDF</span>
+                  <span className="text-[10px] font-extrabold leading-tight">
+                    A4
+                    <br />
+                    PDF
+                  </span>
                 </div>
 
-                {/* Main WordVault vocabulary card */}
                 <div className="ml-8 w-56 rounded-2xl bg-white p-4 text-gray-800 shadow-2xl">
                   <div className="flex items-start justify-between">
                     <div>
@@ -903,11 +940,14 @@ Example: ${current.exampleSentence || ""}`;
                   </div>
 
                   <div className="mt-2.5 border-t border-gray-100 pt-2 text-[10px] italic text-gray-600">
-                    “The <strong className="font-bold not-italic text-gray-900">benevolent</strong> man helped everyone.”
+                    “The{" "}
+                    <strong className="font-bold not-italic text-gray-900">
+                      benevolent
+                    </strong>{" "}
+                    man helped everyone.”
                   </div>
                 </div>
 
-                {/* Small floating PDF grid preview */}
                 <div className="absolute -right-1 bottom-2 rounded-lg bg-white/95 p-2 text-[#0b63e5] shadow-xl">
                   <div className="grid grid-cols-2 gap-1">
                     {[1, 2, 3, 4, 5, 6].map((n) => (
@@ -946,9 +986,9 @@ Example: ${current.exampleSentence || ""}`;
 
   // ==================== MAIN APP ====================
   return (
-    <div className="min-h-screen bg-white text-[#202124] flex flex-col">
+    <div className="min-h-screen bg-white text-[#202124] flex flex-col dark:bg-[#0b1120] dark:text-slate-100">
       {/* TOP BAR */}
-      <header className="sticky top-0 z-30 border-b border-[#e0e0e0] bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-[#e0e0e0] bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-[#0f172a]/95">
         <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-4 py-2.5 md:px-6">
           <div
             onClick={() => setTab("translate")}
@@ -958,10 +998,10 @@ Example: ${current.exampleSentence || ""}`;
               W
             </div>
             <div className="leading-tight">
-              <div className="text-[20px] font-semibold tracking-tight">
-                Word<span className="text-[#1a73e8]">Vault</span>
+              <div className="text-[20px] font-semibold tracking-tight text-gray-900 dark:text-white">
+                Word<span className="text-[#1a73e8] dark:text-blue-400">Vault</span>
               </div>
-              <div className="hidden text-[10px] text-gray-500 sm:block">
+              <div className="hidden text-[10px] text-gray-500 sm:block dark:text-slate-400">
                 BCS & Competitive Exam Vocabulary
               </div>
             </div>
@@ -995,13 +1035,15 @@ Example: ${current.exampleSentence || ""}`;
           </div>
 
           <div className="flex items-center gap-2">
+            <ThemeToggle theme={theme} onToggle={toggleTheme} />
+
             {user ? (
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setTab("profile")}
                   title="Open Profile"
-                  className="flex items-center gap-2 rounded-full border border-transparent px-2 py-1 hover:border-gray-200 hover:bg-gray-50"
+                  className="flex items-center gap-2 rounded-full border border-transparent px-2 py-1 hover:border-gray-200 hover:bg-gray-50 dark:hover:border-slate-700 dark:hover:bg-slate-800"
                 >
                   <div
                     className="flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold text-white"
@@ -1009,13 +1051,13 @@ Example: ${current.exampleSentence || ""}`;
                   >
                     {(user.name || user.email || "U")[0].toUpperCase()}
                   </div>
-                  <span className="hidden text-sm font-medium sm:inline">
+                  <span className="hidden text-sm font-medium text-gray-800 sm:inline dark:text-slate-100">
                     {user.name}
                   </span>
                 </button>
                 <button
                   onClick={logout}
-                  className="rounded-full border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-full border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
                   Logout
                 </button>
@@ -1024,13 +1066,13 @@ Example: ${current.exampleSentence || ""}`;
               <>
                 <button
                   onClick={() => openAuth("login")}
-                  className="rounded-full px-4 py-1.5 text-sm font-medium text-[#1a73e8] hover:bg-blue-50"
+                  className="rounded-full px-4 py-1.5 text-sm font-medium text-[#1a73e8] hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-slate-800"
                 >
                   Sign in
                 </button>
                 <button
                   onClick={() => openAuth("register")}
-                  className="rounded-full bg-[#1a73e8] px-4 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-[#1557b0]"
+                  className="rounded-full bg-[#1a73e8] px-4 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-[#1557b0] dark:bg-blue-600 dark:hover:bg-blue-500"
                 >
                   Create account
                 </button>
@@ -1070,14 +1112,14 @@ Example: ${current.exampleSentence || ""}`;
       {/* GUEST NOTICE */}
       {!user && (
         <div className="mx-auto mt-3 w-full max-w-[1280px] px-4 md:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-2 text-xs text-blue-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-2 text-xs text-blue-800 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200">
             <span>
               You are browsing as <b>Guest</b>. Words are saved on this device.
               Sign in to keep your personal vocabulary synced everywhere.
             </span>
             <button
               onClick={() => openAuth("register")}
-              className="rounded-full bg-[#1a73e8] px-3 py-1 text-white font-medium"
+              className="rounded-full bg-[#1a73e8] px-3 py-1 text-white font-medium dark:bg-blue-600 dark:hover:bg-blue-500"
             >
               Sign in / Register
             </button>
@@ -1088,7 +1130,7 @@ Example: ${current.exampleSentence || ""}`;
       {/* MAIN CONTENT */}
       <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 md:px-6">
         {error && (
-          <div className="mb-4 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div className="mb-4 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/70 dark:text-red-200">
             <span>{error}</span>
             <button onClick={() => setError("")} className="font-bold">
               ×
@@ -1099,7 +1141,7 @@ Example: ${current.exampleSentence || ""}`;
         {/* TRANSLATE */}
         {tab === "translate" && (
           <>
-            <div className="mb-4 flex flex-wrap items-center gap-1 border-b border-gray-200 pb-2 text-sm">
+            <div className="mb-4 flex flex-wrap items-center gap-1 border-b border-gray-200 pb-2 text-sm dark:border-slate-700">
               {[
                 ["auto", "Detect language"],
                 ["en", "English"],
@@ -1111,8 +1153,8 @@ Example: ${current.exampleSentence || ""}`;
                   onClick={() => selectSource(code)}
                   className={`rounded-full px-3 py-1.5 transition ${
                     sourceLang === code
-                      ? "border-b-2 border-[#1a73e8] font-medium text-[#1a73e8]"
-                      : "text-gray-500 hover:bg-gray-100"
+                      ? "border-b-2 border-[#1a73e8] font-medium text-[#1a73e8] dark:border-blue-400 dark:text-blue-400"
+                      : "text-gray-500 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-slate-800"
                   }`}
                 >
                   {label}
@@ -1123,7 +1165,7 @@ Example: ${current.exampleSentence || ""}`;
                 type="button"
                 onClick={swapLanguages}
                 title="Swap languages"
-                className="mx-2 flex h-8 w-8 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-[#1a73e8]"
+                className="mx-2 flex h-8 w-8 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-[#1a73e8] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-blue-400"
               >
                 ⇄
               </button>
@@ -1138,8 +1180,8 @@ Example: ${current.exampleSentence || ""}`;
                   onClick={() => selectTarget(code)}
                   className={`rounded-full px-3 py-1.5 transition ${
                     targetLang === code
-                      ? "border-b-2 border-[#1a73e8] font-medium text-[#1a73e8]"
-                      : "text-gray-500 hover:bg-gray-100"
+                      ? "border-b-2 border-[#1a73e8] font-medium text-[#1a73e8] dark:border-blue-400 dark:text-blue-400"
+                      : "text-gray-500 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-slate-800"
                   }`}
                 >
                   {label}
@@ -1147,8 +1189,8 @@ Example: ${current.exampleSentence || ""}`;
               ))}
             </div>
 
-            <div className="grid min-h-[280px] grid-cols-1 overflow-hidden rounded-2xl border border-gray-200 shadow-sm md:grid-cols-2">
-              <div className="flex flex-col justify-between border-b border-gray-200 bg-white p-5 md:border-b-0 md:border-r">
+            <div className="grid min-h-[280px] grid-cols-1 overflow-hidden rounded-2xl border border-gray-200 shadow-sm md:grid-cols-2 dark:border-slate-700 dark:shadow-lg dark:shadow-black/30">
+              <div className="flex flex-col justify-between border-b border-gray-200 bg-white p-5 md:border-b-0 md:border-r dark:border-slate-700 dark:bg-[#111c30]">
                 <form onSubmit={handleSearch} className="flex flex-1 flex-col">
                   <textarea
                     value={word}
@@ -1161,7 +1203,7 @@ Example: ${current.exampleSentence || ""}`;
                     }}
                     placeholder={inputPlaceholder}
                     rows={4}
-                    className={`w-full resize-none border-0 bg-transparent text-2xl font-medium text-[#202124] outline-none placeholder:text-gray-300 ${
+                    className={`w-full resize-none border-0 bg-transparent text-2xl font-medium text-[#202124] outline-none placeholder:text-gray-300 dark:text-slate-50 dark:placeholder:text-slate-500 ${
                       /[\u0980-\u09FF]/.test(word) ? "font-bengali" : ""
                     }`}
                   />
@@ -1172,7 +1214,7 @@ Example: ${current.exampleSentence || ""}`;
                         type="button"
                         key={w}
                         onClick={() => handleSearch(null, w)}
-                        className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs text-gray-600 hover:border-blue-300 hover:bg-blue-50 hover:text-[#1a73e8]"
+                        className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs text-gray-600 hover:border-blue-300 hover:bg-blue-50 hover:text-[#1a73e8] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-blue-500 dark:hover:bg-slate-700 dark:hover:text-blue-300"
                       >
                         {w}
                       </button>
@@ -1183,7 +1225,7 @@ Example: ${current.exampleSentence || ""}`;
                     <button
                       type="button"
                       onClick={() => setWord("")}
-                      className="rounded-full p-2 text-gray-500 hover:bg-gray-100"
+                      className="rounded-full p-2 text-gray-500 hover:bg-gray-100 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
                       title="Clear"
                     >
                       ✕
@@ -1192,7 +1234,7 @@ Example: ${current.exampleSentence || ""}`;
                     <button
                       type="submit"
                       disabled={busy || !word.trim()}
-                      className="rounded-full bg-[#1a73e8] px-6 py-2.5 text-sm font-medium text-white shadow hover:bg-[#1557b0] disabled:opacity-40"
+                      className="rounded-full bg-[#1a73e8] px-6 py-2.5 text-sm font-medium text-white shadow hover:bg-[#1557b0] disabled:opacity-40 dark:bg-blue-600 dark:hover:bg-blue-500"
                     >
                       {busy ? "Searching…" : "Search word"}
                     </button>
@@ -1200,15 +1242,15 @@ Example: ${current.exampleSentence || ""}`;
                 </form>
               </div>
 
-              <div className="flex flex-col justify-center bg-[#f0f4f9] p-5">
+              <div className="flex flex-col justify-center bg-[#f0f4f9] p-5 dark:bg-[#0d1628]">
                 {!current && !busy && (
                   <div className="text-center">
-                    <div className="text-2xl font-medium text-gray-400">
+                    <div className="text-2xl font-medium text-gray-400 dark:text-slate-400">
                       {targetLang === "bn"
                         ? "Bengali Meaning & Vocabulary"
                         : "English Meaning & Vocabulary"}
                     </div>
-                    <p className="mt-2 text-sm text-gray-500">
+                    <p className="mt-2 text-sm text-gray-500 dark:text-slate-300">
                       Enter a word on the left. You will get meanings, synonyms,
                       antonyms, parts of speech, transformations, and an example
                       sentence.
@@ -1218,10 +1260,10 @@ Example: ${current.exampleSentence || ""}`;
 
                 {busy && (
                   <div className="space-y-3 animate-pulse">
-                    <div className="h-8 w-1/3 rounded bg-gray-300/70" />
-                    <div className="h-10 w-1/2 rounded bg-gray-300/70" />
-                    <div className="h-4 w-full rounded bg-gray-300/50" />
-                    <div className="h-4 w-4/5 rounded bg-gray-300/50" />
+                    <div className="h-8 w-1/3 rounded bg-gray-300/70 dark:bg-slate-700" />
+                    <div className="h-10 w-1/2 rounded bg-gray-300/70 dark:bg-slate-700" />
+                    <div className="h-4 w-full rounded bg-gray-300/50 dark:bg-slate-800" />
+                    <div className="h-4 w-4/5 rounded bg-gray-300/50 dark:bg-slate-800" />
                   </div>
                 )}
 
@@ -1229,14 +1271,14 @@ Example: ${current.exampleSentence || ""}`;
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="text-3xl font-bold text-[#202124]">
+                        <div className="text-3xl font-bold text-[#202124] dark:text-white">
                           {current.word}
                         </div>
                         <div className="mt-1 flex flex-wrap gap-1.5">
                           {(current.partsOfSpeech || []).map((p) => (
                             <span
                               key={p}
-                              className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-[#1a73e8]"
+                              className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-[#1a73e8] dark:border dark:border-blue-700 dark:bg-blue-950 dark:text-blue-200"
                             >
                               {p}
                             </span>
@@ -1247,13 +1289,13 @@ Example: ${current.exampleSentence || ""}`;
                       <div className="flex gap-1">
                         <button
                           onClick={copyCurrent}
-                          className="rounded-full px-2.5 py-1 text-xs font-medium text-[#1a73e8] hover:bg-blue-100"
+                          className="rounded-full px-2.5 py-1 text-xs font-medium text-[#1a73e8] hover:bg-blue-100 dark:text-blue-300 dark:hover:bg-slate-800"
                         >
                           {copied ? "Copied!" : "Copy"}
                         </button>
                         <button
                           onClick={() => toggleSelect(current._id)}
-                          className="rounded-full px-2.5 py-1 text-xs font-medium text-[#1a73e8] hover:bg-blue-100"
+                          className="rounded-full px-2.5 py-1 text-xs font-medium text-[#1a73e8] hover:bg-blue-100 dark:text-blue-300 dark:hover:bg-slate-800"
                         >
                           {selected.has(current._id)
                             ? "Selected ✓"
@@ -1262,28 +1304,28 @@ Example: ${current.exampleSentence || ""}`;
                       </div>
                     </div>
 
-                    <div className="mt-3 rounded-xl bg-white p-4 shadow-sm">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    <div className="mt-3 rounded-xl bg-white p-4 shadow-sm dark:border dark:border-slate-700 dark:bg-slate-800/80">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400">
                         বাংলা অর্থ (Bengali Meaning)
                       </div>
-                      <div className="font-bengali mt-1 text-2xl font-semibold text-[#1a73e8]">
+                      <div className="font-bengali mt-1 text-2xl font-semibold text-[#1a73e8] dark:text-sky-300">
                         {current.bengaliMeaning}
                       </div>
                     </div>
 
                     {current.englishMeaning && (
-                      <div className="mt-3 rounded-xl bg-white p-3 shadow-sm">
-                        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                      <div className="mt-3 rounded-xl bg-white p-3 shadow-sm dark:border dark:border-slate-700 dark:bg-slate-800/80">
+                        <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400">
                           English Meaning
                         </div>
-                        <div className="mt-1 text-sm text-gray-800">
+                        <div className="mt-1 text-sm text-gray-800 dark:text-slate-100">
                           {current.englishMeaning}
                         </div>
                       </div>
                     )}
 
-                    <div className="mt-3 rounded-xl bg-white p-3 shadow-sm">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    <div className="mt-3 rounded-xl bg-white p-3 shadow-sm dark:border dark:border-slate-700 dark:bg-slate-800/80">
+                      <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400">
                         Part of Speech Transformations
                       </div>
                       <div className="mt-2 flex flex-wrap gap-2">
@@ -1291,17 +1333,21 @@ Example: ${current.exampleSentence || ""}`;
                           current.posTransformations.map((t, i) => (
                             <span
                               key={`${t.pos}-${t.form}-${i}`}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-xs text-indigo-900"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-xs text-indigo-900 dark:border-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-100"
                             >
-                              <span className="font-semibold uppercase tracking-wide text-indigo-600">
+                              <span className="font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-300">
                                 {t.pos}
                               </span>
-                              <span className="text-indigo-400">→</span>
-                              <span className="font-bold">{t.form}</span>
+                              <span className="text-indigo-400 dark:text-indigo-300">
+                                →
+                              </span>
+                              <span className="font-bold dark:text-white">
+                                {t.form}
+                              </span>
                             </span>
                           ))
                         ) : (
-                          <span className="text-xs text-gray-400">
+                          <span className="text-xs text-gray-400 dark:text-slate-400">
                             No transformations available for this saved word.
                             Search it again to refresh.
                           </span>
@@ -1310,8 +1356,8 @@ Example: ${current.exampleSentence || ""}`;
                     </div>
 
                     <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl bg-white p-3 shadow-sm">
-                        <div className="text-xs font-semibold text-emerald-700">
+                      <div className="rounded-xl bg-white p-3 shadow-sm dark:border dark:border-slate-700 dark:bg-slate-800/80">
+                        <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                           Synonyms
                         </div>
                         <div className="mt-1 flex flex-wrap gap-1">
@@ -1319,19 +1365,21 @@ Example: ${current.exampleSentence || ""}`;
                             current.synonyms.map((s) => (
                               <span
                                 key={s}
-                                className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs text-emerald-800"
+                                className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs text-emerald-800 dark:border dark:border-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200"
                               >
                                 {s}
                               </span>
                             ))
                           ) : (
-                            <span className="text-xs text-gray-400">—</span>
+                            <span className="text-xs text-gray-400 dark:text-slate-400">
+                              —
+                            </span>
                           )}
                         </div>
                       </div>
 
-                      <div className="rounded-xl bg-white p-3 shadow-sm">
-                        <div className="text-xs font-semibold text-rose-700">
+                      <div className="rounded-xl bg-white p-3 shadow-sm dark:border dark:border-slate-700 dark:bg-slate-800/80">
+                        <div className="text-xs font-semibold text-rose-700 dark:text-rose-300">
                           Antonyms
                         </div>
                         <div className="mt-1 flex flex-wrap gap-1">
@@ -1339,23 +1387,25 @@ Example: ${current.exampleSentence || ""}`;
                             current.antonyms.map((a) => (
                               <span
                                 key={a}
-                                className="rounded-md bg-rose-50 px-2 py-0.5 text-xs text-rose-800"
+                                className="rounded-md bg-rose-50 px-2 py-0.5 text-xs text-rose-800 dark:border dark:border-rose-800 dark:bg-rose-950/70 dark:text-rose-200"
                               >
                                 {a}
                               </span>
                             ))
                           ) : (
-                            <span className="text-xs text-gray-400">—</span>
+                            <span className="text-xs text-gray-400 dark:text-slate-400">
+                              —
+                            </span>
                           )}
                         </div>
                       </div>
                     </div>
 
-                    <div className="mt-3 rounded-xl bg-white p-3 shadow-sm">
-                      <div className="text-xs font-semibold text-gray-500">
+                    <div className="mt-3 rounded-xl bg-white p-3 shadow-sm dark:border dark:border-slate-700 dark:bg-slate-800/80">
+                      <div className="text-xs font-semibold text-gray-500 dark:text-slate-400">
                         Example Sentence
                       </div>
-                      <div className="mt-1 text-sm italic text-gray-700">
+                      <div className="mt-1 text-sm italic text-gray-700 dark:text-slate-200">
                         “
                         {renderBoldSentence(current.exampleSentence, [
                           current.word,
@@ -1389,8 +1439,10 @@ Example: ${current.exampleSentence || ""}`;
           <div>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-2xl font-semibold">My Vocabulary History</h2>
-                <p className="text-sm text-gray-500">
+                <h2 className="text-2xl font-semibold text-gray-900 dark:text-white">
+                  My Vocabulary History
+                </h2>
+                <p className="text-sm text-gray-500 dark:text-slate-300">
                   {user
                     ? `Saved to account: ${user.email}`
                     : "Guest mode — saved locally in this browser session"}
@@ -1399,13 +1451,13 @@ Example: ${current.exampleSentence || ""}`;
 
               <button
                 onClick={() => setTab("pdf")}
-                className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1557b0]"
+                className="rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1557b0] dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 Open PDF Studio →
               </button>
             </div>
 
-            <div className="mb-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div className="mb-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#111c30]">
               <div className="flex flex-wrap items-center gap-2">
                 {RANGES.map(([v, label]) => (
                   <button
@@ -1413,8 +1465,8 @@ Example: ${current.exampleSentence || ""}`;
                     onClick={() => setRange(v)}
                     className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
                       range === v
-                        ? "bg-[#1a73e8] text-white shadow-sm"
-                        : "border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                        ? "bg-[#1a73e8] text-white shadow-sm dark:bg-blue-600"
+                        : "border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                     }`}
                   >
                     {label}
@@ -1428,18 +1480,20 @@ Example: ${current.exampleSentence || ""}`;
                     type="date"
                     value={from}
                     onChange={(e) => setFrom(e.target.value)}
-                    className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
+                    className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
                   />
-                  <span className="text-sm text-gray-500">to</span>
+                  <span className="text-sm text-gray-500 dark:text-slate-300">
+                    to
+                  </span>
                   <input
                     type="date"
                     value={to}
                     onChange={(e) => setTo(e.target.value)}
-                    className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
+                    className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
                   />
                   <button
                     onClick={() => loadHistory(from, to)}
-                    className="rounded-lg bg-gray-900 px-3 py-1.5 text-sm text-white"
+                    className="rounded-lg bg-gray-900 px-3 py-1.5 text-sm text-white dark:bg-blue-600 dark:hover:bg-blue-500"
                   >
                     Apply custom range
                   </button>
@@ -1451,11 +1505,11 @@ Example: ${current.exampleSentence || ""}`;
                   value={localQuery}
                   onChange={(e) => setLocalQuery(e.target.value)}
                   placeholder="Filter saved words…"
-                  className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#1a73e8]"
+                  className="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-[#1a73e8] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-blue-400"
                 />
                 <button
                   onClick={toggleSelectAll}
-                  className="rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50"
+                  className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 hover:bg-gray-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
                 >
                   {selected.size === filteredItems.length &&
                   filteredItems.length > 0
@@ -1465,7 +1519,7 @@ Example: ${current.exampleSentence || ""}`;
                 <button
                   onClick={() => downloadPdf(true)}
                   disabled={!selected.size || pdfBusy}
-                  className="rounded-lg bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+                  className="rounded-lg bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white disabled:opacity-40 dark:bg-blue-600 dark:hover:bg-blue-500"
                 >
                   {pdfBusy ? "Generating…" : `Download PDF (${selected.size})`}
                 </button>
@@ -1477,12 +1531,12 @@ Example: ${current.exampleSentence || ""}`;
                 {[1, 2, 3, 4].map((n) => (
                   <div
                     key={n}
-                    className="h-40 animate-pulse rounded-2xl bg-gray-100"
+                    className="h-40 animate-pulse rounded-2xl bg-gray-100 dark:bg-slate-800"
                   />
                 ))}
               </div>
             ) : filteredItems.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-gray-300 p-10 text-center text-gray-500">
+              <div className="rounded-2xl border border-dashed border-gray-300 p-10 text-center text-gray-500 dark:border-slate-600 dark:text-slate-300">
                 No saved words in this date range yet. Search a word first.
               </div>
             ) : (
@@ -1490,16 +1544,18 @@ Example: ${current.exampleSentence || ""}`;
                 {filteredItems.map((w) => (
                   <article
                     key={w._id}
-                    className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:shadow-md"
+                    className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-slate-700 dark:bg-[#111c30]"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="text-lg font-bold">{w.word}</h3>
+                        <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                          {w.word}
+                        </h3>
                         <div className="mt-1 flex flex-wrap gap-1">
                           {(w.partsOfSpeech || []).map((p) => (
                             <span
                               key={p}
-                              className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-[#1a73e8]"
+                              className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-[#1a73e8] dark:border dark:border-blue-700 dark:bg-blue-950 dark:text-blue-200"
                             >
                               {p}
                             </span>
@@ -1515,19 +1571,19 @@ Example: ${current.exampleSentence || ""}`;
                         />
                         <button
                           onClick={() => deleteWord(w._id)}
-                          className="rounded-lg px-2 py-1 text-xs text-red-600 hover:bg-red-50"
+                          className="rounded-lg px-2 py-1 text-xs text-red-600 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/70"
                         >
                           Delete
                         </button>
                       </div>
                     </div>
 
-                    <div className="font-bengali mt-2 text-xl font-semibold text-[#1a73e8]">
+                    <div className="font-bengali mt-2 text-xl font-semibold text-[#1a73e8] dark:text-sky-300">
                       {w.bengaliMeaning}
                     </div>
 
                     {w.englishMeaning && (
-                      <div className="mt-1 text-xs text-gray-700">
+                      <div className="mt-1 text-xs text-gray-700 dark:text-slate-200">
                         {w.englishMeaning}
                       </div>
                     )}
@@ -1537,20 +1593,22 @@ Example: ${current.exampleSentence || ""}`;
                         {w.posTransformations.map((t, i) => (
                           <span
                             key={`${t.pos}-${t.form}-${i}`}
-                            className="rounded-md border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-[11px] text-indigo-900"
+                            className="rounded-md border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-[11px] text-indigo-900 dark:border-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-100"
                           >
-                            <span className="font-semibold uppercase text-indigo-600">
+                            <span className="font-semibold uppercase text-indigo-600 dark:text-indigo-300">
                               {t.pos}:
                             </span>{" "}
-                            <span className="font-bold">{t.form}</span>
+                            <span className="font-bold dark:text-white">
+                              {t.form}
+                            </span>
                           </span>
                         ))}
                       </div>
                     )}
 
-                    <dl className="mt-2 space-y-1 text-xs text-gray-600">
+                    <dl className="mt-2 space-y-1 text-xs text-gray-600 dark:text-slate-200">
                       <div>
-                        <dt className="inline font-semibold text-emerald-700">
+                        <dt className="inline font-semibold text-emerald-700 dark:text-emerald-300">
                           Synonyms:{" "}
                         </dt>
                         <dd className="inline">
@@ -1558,7 +1616,7 @@ Example: ${current.exampleSentence || ""}`;
                         </dd>
                       </div>
                       <div>
-                        <dt className="inline font-semibold text-rose-700">
+                        <dt className="inline font-semibold text-rose-700 dark:text-rose-300">
                           Antonyms:{" "}
                         </dt>
                         <dd className="inline">
@@ -1576,7 +1634,7 @@ Example: ${current.exampleSentence || ""}`;
                           ”
                         </dd>
                       </div>
-                      <div className="pt-1 text-[11px] text-gray-400">
+                      <div className="pt-1 text-[11px] text-gray-400 dark:text-slate-400">
                         Saved: {new Date(w.createdAt).toLocaleString()}
                       </div>
                     </dl>
@@ -1590,9 +1648,11 @@ Example: ${current.exampleSentence || ""}`;
         {/* PDF STUDIO */}
         {tab === "pdf" && (
           <div className="mx-auto max-w-3xl">
-            <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-              <h2 className="text-2xl font-semibold">PDF Studio (A4 • 2×3)</h2>
-              <p className="mt-1 text-sm text-gray-500">
+            <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-[#111c30]">
+              <h2 className="text-2xl font-semibold text-gray-900 dark:text-white">
+                PDF Studio (A4 • 2×3)
+              </h2>
+              <p className="mt-1 text-sm text-gray-500 dark:text-slate-300">
                 Each page holds exactly <b>6 words</b> in a{" "}
                 <b>2 columns × 3 rows</b> portrait A4 layout with Bengali Unicode
                 font embedded, POS transformations, and bolded example words.
@@ -1600,7 +1660,7 @@ Example: ${current.exampleSentence || ""}`;
 
               <div className="mt-5 space-y-4">
                 <div>
-                  <label className="text-sm font-medium text-gray-700">
+                  <label className="text-sm font-medium text-gray-700 dark:text-slate-200">
                     Step 1 — Choose date range
                   </label>
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -1610,8 +1670,8 @@ Example: ${current.exampleSentence || ""}`;
                         onClick={() => setRange(v)}
                         className={`rounded-full px-3 py-1.5 text-sm ${
                           range === v
-                            ? "bg-[#1a73e8] text-white"
-                            : "border border-gray-200 bg-white text-gray-700"
+                            ? "bg-[#1a73e8] text-white dark:bg-blue-600"
+                            : "border border-gray-200 bg-white text-gray-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
                         }`}
                       >
                         {label}
@@ -1625,18 +1685,18 @@ Example: ${current.exampleSentence || ""}`;
                         type="date"
                         value={from}
                         onChange={(e) => setFrom(e.target.value)}
-                        className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
+                        className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
                       />
-                      <span>to</span>
+                      <span className="dark:text-slate-200">to</span>
                       <input
                         type="date"
                         value={to}
                         onChange={(e) => setTo(e.target.value)}
-                        className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
+                        className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
                       />
                       <button
                         onClick={() => loadHistory(from, to)}
-                        className="rounded-lg bg-gray-900 px-3 py-1.5 text-sm text-white"
+                        className="rounded-lg bg-gray-900 px-3 py-1.5 text-sm text-white dark:bg-blue-600"
                       >
                         Load range
                       </button>
@@ -1644,25 +1704,25 @@ Example: ${current.exampleSentence || ""}`;
                   )}
                 </div>
 
-                <div className="rounded-2xl bg-[#f0f4f9] p-4">
-                  <div className="text-sm font-medium">
+                <div className="rounded-2xl bg-[#f0f4f9] p-4 dark:border dark:border-slate-700 dark:bg-slate-900/70">
+                  <div className="text-sm font-medium text-gray-800 dark:text-slate-100">
                     Selected words: <b>{selected.size}</b> / Total loaded:{" "}
                     <b>{filteredItems.length}</b>
                   </div>
-                  <div className="text-xs text-gray-600">
+                  <div className="text-xs text-gray-600 dark:text-slate-300">
                     Estimated PDF pages: <b>{pdfPages}</b> (6 per page)
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       onClick={() => setTab("history")}
-                      className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm"
+                      className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
                     >
                       Pick words from History
                     </button>
                     <button
                       onClick={toggleSelectAll}
-                      className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm"
+                      className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
                     >
                       {selected.size === filteredItems.length &&
                       filteredItems.length > 0
@@ -1676,7 +1736,7 @@ Example: ${current.exampleSentence || ""}`;
                   <button
                     onClick={() => downloadPdf(true)}
                     disabled={!selected.size || pdfBusy}
-                    className="rounded-xl bg-[#1a73e8] px-5 py-2.5 text-sm font-semibold text-white shadow hover:bg-[#1557b0] disabled:opacity-40"
+                    className="rounded-xl bg-[#1a73e8] px-5 py-2.5 text-sm font-semibold text-white shadow hover:bg-[#1557b0] disabled:opacity-40 dark:bg-blue-600 dark:hover:bg-blue-500"
                   >
                     {pdfBusy
                       ? "Generating PDF…"
@@ -1686,7 +1746,7 @@ Example: ${current.exampleSentence || ""}`;
                   <button
                     onClick={() => downloadPdf(false)}
                     disabled={pdfBusy}
-                    className="rounded-xl border border-gray-300 bg-white px-5 py-2.5 text-sm font-semibold text-gray-800 hover:bg-gray-50"
+                    className="rounded-xl border border-gray-300 bg-white px-5 py-2.5 text-sm font-semibold text-gray-800 hover:bg-gray-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
                   >
                     Download entire selected range
                   </button>
@@ -1700,27 +1760,27 @@ Example: ${current.exampleSentence || ""}`;
         {tab === "profile" && (
           <div className="mx-auto max-w-4xl space-y-6">
             {!user ? (
-              <div className="rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 to-indigo-50 p-8 text-center shadow-sm">
+              <div className="rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 to-indigo-50 p-8 text-center shadow-sm dark:border-blue-800 dark:from-[#111c30] dark:to-[#162447]">
                 <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#1a73e8] text-2xl font-bold text-white">
                   W
                 </div>
-                <h2 className="mt-4 text-2xl font-bold">
+                <h2 className="mt-4 text-2xl font-bold text-gray-900 dark:text-white">
                   Sign in to view your profile
                 </h2>
-                <p className="mx-auto mt-2 max-w-md text-sm text-gray-600">
+                <p className="mx-auto mt-2 max-w-md text-sm text-gray-600 dark:text-slate-300">
                   Create a free account to sync your vocabulary across devices,
                   track your learning statistics, and edit your profile.
                 </p>
                 <div className="mt-5 flex justify-center gap-3">
                   <button
                     onClick={() => openAuth("login")}
-                    className="rounded-full border border-[#1a73e8] bg-white px-5 py-2 text-sm font-medium text-[#1a73e8] hover:bg-blue-50"
+                    className="rounded-full border border-[#1a73e8] bg-white px-5 py-2 text-sm font-medium text-[#1a73e8] hover:bg-blue-50 dark:border-blue-400 dark:bg-slate-800 dark:text-blue-300 dark:hover:bg-slate-700"
                   >
                     Sign in
                   </button>
                   <button
                     onClick={() => openAuth("register")}
-                    className="rounded-full bg-[#1a73e8] px-5 py-2 text-sm font-medium text-white hover:bg-[#1557b0]"
+                    className="rounded-full bg-[#1a73e8] px-5 py-2 text-sm font-medium text-white hover:bg-[#1557b0] dark:bg-blue-600"
                   >
                     Create account
                   </button>
@@ -1728,7 +1788,7 @@ Example: ${current.exampleSentence || ""}`;
               </div>
             ) : (
               <>
-                <div className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
+                <div className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#111c30]">
                   <div
                     className="h-24"
                     style={{
@@ -1741,7 +1801,7 @@ Example: ${current.exampleSentence || ""}`;
                     <div className="-mt-10 flex flex-wrap items-end justify-between gap-4">
                       <div className="flex items-end gap-4">
                         <div
-                          className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-white text-3xl font-bold text-white shadow-md"
+                          className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-white text-3xl font-bold text-white shadow-md dark:border-slate-800"
                           style={{
                             backgroundColor: user.avatarColor || "#1a73e8"
                           }}
@@ -1749,12 +1809,14 @@ Example: ${current.exampleSentence || ""}`;
                           {(user.name || user.email || "U")[0].toUpperCase()}
                         </div>
                         <div className="pb-1">
-                          <h2 className="text-2xl font-bold text-gray-900">
+                          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
                             {user.name}
                           </h2>
-                          <p className="text-sm text-gray-500">{user.email}</p>
+                          <p className="text-sm text-gray-500 dark:text-slate-300">
+                            {user.email}
+                          </p>
                           {user.bio && (
-                            <p className="mt-1 max-w-md text-xs text-gray-600">
+                            <p className="mt-1 max-w-md text-xs text-gray-600 dark:text-slate-200">
                               {user.bio}
                             </p>
                           )}
@@ -1764,20 +1826,20 @@ Example: ${current.exampleSentence || ""}`;
                       <div className="flex gap-2">
                         <button
                           onClick={() => setTab("history")}
-                          className="rounded-full border border-gray-300 px-4 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                          className="rounded-full border border-gray-300 px-4 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
                         >
                           History
                         </button>
                         <button
                           onClick={() => setTab("pdf")}
-                          className="rounded-full bg-[#1a73e8] px-4 py-1.5 text-sm font-medium text-white hover:bg-[#1557b0]"
+                          className="rounded-full bg-[#1a73e8] px-4 py-1.5 text-sm font-medium text-white hover:bg-[#1557b0] dark:bg-blue-600"
                         >
                           PDF Studio
                         </button>
                       </div>
                     </div>
 
-                    <div className="mt-4 flex flex-wrap gap-4 text-xs text-gray-500">
+                    <div className="mt-4 flex flex-wrap gap-4 text-xs text-gray-500 dark:text-slate-300">
                       <span>
                         <b>Member since:</b>{" "}
                         {user.createdAt
@@ -1786,7 +1848,7 @@ Example: ${current.exampleSentence || ""}`;
                       </span>
                       <span>
                         <b>Account status:</b>{" "}
-                        <span className="font-medium text-emerald-600">
+                        <span className="font-medium text-emerald-600 dark:text-emerald-300">
                           Active
                         </span>
                       </span>
@@ -1818,27 +1880,29 @@ Example: ${current.exampleSentence || ""}`;
                 </div>
 
                 <div className="grid gap-6 md:grid-cols-2">
-                  <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-                    <h3 className="text-lg font-semibold">Edit Profile</h3>
-                    <p className="text-xs text-gray-500">
+                  <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#111c30]">
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                      Edit Profile
+                    </h3>
+                    <p className="text-xs text-gray-500 dark:text-slate-300">
                       Update your display name, bio, and avatar color.
                     </p>
 
                     <form onSubmit={handleUpdateProfile} className="mt-4 space-y-3">
                       <div>
-                        <label className="text-xs font-medium text-gray-600">
+                        <label className="text-xs font-medium text-gray-600 dark:text-slate-300">
                           Full Name
                         </label>
                         <input
                           required
                           value={profileName}
                           onChange={(e) => setProfileName(e.target.value)}
-                          className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#1a73e8]"
+                          className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-[#1a73e8] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-blue-400"
                         />
                       </div>
 
                       <div>
-                        <label className="text-xs font-medium text-gray-600">
+                        <label className="text-xs font-medium text-gray-600 dark:text-slate-300">
                           Short Bio
                         </label>
                         <textarea
@@ -1847,12 +1911,12 @@ Example: ${current.exampleSentence || ""}`;
                           value={profileBio}
                           onChange={(e) => setProfileBio(e.target.value)}
                           placeholder="e.g. BCS 47 aspirant from Dhaka"
-                          className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#1a73e8]"
+                          className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-[#1a73e8] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-blue-400"
                         />
                       </div>
 
                       <div>
-                        <label className="text-xs font-medium text-gray-600">
+                        <label className="text-xs font-medium text-gray-600 dark:text-slate-300">
                           Avatar Color
                         </label>
                         <div className="mt-2 flex flex-wrap gap-2">
@@ -1863,8 +1927,8 @@ Example: ${current.exampleSentence || ""}`;
                               onClick={() => setProfileColor(c)}
                               className={`h-8 w-8 rounded-full border-2 ${
                                 profileColor === c
-                                  ? "border-gray-900 scale-110"
-                                  : "border-white shadow"
+                                  ? "border-gray-900 scale-110 dark:border-white"
+                                  : "border-white shadow dark:border-slate-600"
                               }`}
                               style={{ backgroundColor: c }}
                             />
@@ -1873,23 +1937,23 @@ Example: ${current.exampleSentence || ""}`;
                       </div>
 
                       <div>
-                        <label className="text-xs font-medium text-gray-600">
+                        <label className="text-xs font-medium text-gray-600 dark:text-slate-300">
                           Email (read-only)
                         </label>
                         <input
                           disabled
                           value={user.email}
-                          className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-500"
+                          className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400"
                         />
                       </div>
 
                       {profileErr && (
-                        <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+                        <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:border dark:border-red-800 dark:bg-red-950/70 dark:text-red-200">
                           {profileErr}
                         </div>
                       )}
                       {profileMsg && (
-                        <div className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+                        <div className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border dark:border-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200">
                           {profileMsg}
                         </div>
                       )}
@@ -1897,22 +1961,24 @@ Example: ${current.exampleSentence || ""}`;
                       <button
                         type="submit"
                         disabled={profileBusy}
-                        className="rounded-xl bg-[#1a73e8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1557b0] disabled:opacity-50"
+                        className="rounded-xl bg-[#1a73e8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1557b0] disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
                       >
                         {profileBusy ? "Saving…" : "Save changes"}
                       </button>
                     </form>
                   </div>
 
-                  <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-                    <h3 className="text-lg font-semibold">Change Password</h3>
-                    <p className="text-xs text-gray-500">
+                  <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#111c30]">
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                      Change Password
+                    </h3>
+                    <p className="text-xs text-gray-500 dark:text-slate-300">
                       Use at least 6 characters.
                     </p>
 
                     <form onSubmit={handleChangePassword} className="mt-4 space-y-3">
                       <div>
-                        <label className="text-xs font-medium text-gray-600">
+                        <label className="text-xs font-medium text-gray-600 dark:text-slate-300">
                           Current Password
                         </label>
                         <input
@@ -1925,12 +1991,12 @@ Example: ${current.exampleSentence || ""}`;
                               currentPassword: e.target.value
                             })
                           }
-                          className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#1a73e8]"
+                          className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-[#1a73e8] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-blue-400"
                         />
                       </div>
 
                       <div>
-                        <label className="text-xs font-medium text-gray-600">
+                        <label className="text-xs font-medium text-gray-600 dark:text-slate-300">
                           New Password
                         </label>
                         <input
@@ -1944,17 +2010,17 @@ Example: ${current.exampleSentence || ""}`;
                               newPassword: e.target.value
                             })
                           }
-                          className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#1a73e8]"
+                          className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-[#1a73e8] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-blue-400"
                         />
                       </div>
 
                       {pwdErr && (
-                        <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+                        <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:border dark:border-red-800 dark:bg-red-950/70 dark:text-red-200">
                           {pwdErr}
                         </div>
                       )}
                       {pwdMsg && (
-                        <div className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+                        <div className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border dark:border-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200">
                           {pwdMsg}
                         </div>
                       )}
@@ -1962,7 +2028,7 @@ Example: ${current.exampleSentence || ""}`;
                       <button
                         type="submit"
                         disabled={pwdBusy}
-                        className="rounded-xl border border-gray-900 bg-white px-4 py-2 text-sm font-semibold text-gray-900 hover:bg-gray-50 disabled:opacity-50"
+                        className="rounded-xl border border-gray-900 bg-white px-4 py-2 text-sm font-semibold text-gray-900 hover:bg-gray-50 disabled:opacity-50 dark:border-slate-500 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
                       >
                         {pwdBusy ? "Updating…" : "Update password"}
                       </button>
@@ -1970,35 +2036,39 @@ Example: ${current.exampleSentence || ""}`;
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#111c30]">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-semibold">Recently Saved Words</h3>
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                      Recently Saved Words
+                    </h3>
                     <button
                       onClick={() => setTab("history")}
-                      className="text-xs font-medium text-[#1a73e8] hover:underline"
+                      className="text-xs font-medium text-[#1a73e8] hover:underline dark:text-blue-400"
                     >
                       View all →
                     </button>
                   </div>
 
                   {!stats?.recentWords?.length ? (
-                    <p className="mt-3 text-sm text-gray-500">
+                    <p className="mt-3 text-sm text-gray-500 dark:text-slate-300">
                       No words saved yet. Search a word from Search & Translate.
                     </p>
                   ) : (
-                    <ul className="mt-3 divide-y divide-gray-100">
+                    <ul className="mt-3 divide-y divide-gray-100 dark:divide-slate-700">
                       {stats.recentWords.map((w) => (
                         <li
                           key={w._id}
                           className="flex flex-wrap items-center justify-between gap-2 py-2.5"
                         >
                           <div>
-                            <div className="font-semibold">{w.word}</div>
-                            <div className="font-bengali text-sm text-[#1a73e8]">
+                            <div className="font-semibold text-gray-900 dark:text-white">
+                              {w.word}
+                            </div>
+                            <div className="font-bengali text-sm text-[#1a73e8] dark:text-sky-300">
                               {w.bengaliMeaning}
                             </div>
                           </div>
-                          <div className="text-right text-[11px] text-gray-400">
+                          <div className="text-right text-[11px] text-gray-400 dark:text-slate-400">
                             {new Date(w.createdAt).toLocaleString()}
                           </div>
                         </li>
@@ -2010,7 +2080,7 @@ Example: ${current.exampleSentence || ""}`;
                 <div className="flex justify-end">
                   <button
                     onClick={logout}
-                    className="rounded-full border border-red-200 bg-red-50 px-5 py-2 text-sm font-semibold text-red-700 hover:bg-red-100"
+                    className="rounded-full border border-red-200 bg-red-50 px-5 py-2 text-sm font-semibold text-red-700 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/70 dark:text-red-200 dark:hover:bg-red-950"
                   >
                     Logout from account
                   </button>
@@ -2021,7 +2091,7 @@ Example: ${current.exampleSentence || ""}`;
         )}
       </main>
 
-      <footer className="border-t border-gray-200 py-4 text-center text-xs text-gray-400">
+      <footer className="border-t border-gray-200 py-4 text-center text-xs text-gray-400 dark:border-slate-700 dark:text-slate-400">
         WordVault — Smart Vocabulary Builder for BCS & Competitive Exams
       </footer>
     </div>
@@ -2030,18 +2100,37 @@ Example: ${current.exampleSentence || ""}`;
 
 /* ---------- Small UI pieces & Icons ---------- */
 
+function ThemeToggle({ theme, onToggle, compact = false }) {
+  const isDark = theme === "dark";
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+      className={`flex items-center gap-1.5 rounded-full border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 shadow-sm transition hover:bg-gray-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 ${
+        compact ? "px-2.5 py-1" : ""
+      }`}
+    >
+      {isDark ? <SunIcon /> : <MoonIcon />}
+      {!compact && <span>{isDark ? "Light" : "Dark"}</span>}
+    </button>
+  );
+}
+
 function StatCard({ label, value, color = "blue" }) {
   const colors = {
-    blue: "from-blue-50 to-white border-blue-100 text-[#1a73e8]",
-    emerald: "from-emerald-50 to-white border-emerald-100 text-emerald-700",
-    indigo: "from-indigo-50 to-white border-indigo-100 text-indigo-700",
-    purple: "from-purple-50 to-white border-purple-100 text-purple-700"
+    blue: "from-blue-50 to-white border-blue-100 text-[#1a73e8] dark:from-blue-950/50 dark:to-slate-900 dark:border-blue-800 dark:text-blue-300",
+    emerald: "from-emerald-50 to-white border-emerald-100 text-emerald-700 dark:from-emerald-950/50 dark:to-slate-900 dark:border-emerald-800 dark:text-emerald-300",
+    indigo: "from-indigo-50 to-white border-indigo-100 text-indigo-700 dark:from-indigo-950/50 dark:to-slate-900 dark:border-indigo-800 dark:text-indigo-300",
+    purple: "from-purple-50 to-white border-purple-100 text-purple-700 dark:from-purple-950/50 dark:to-slate-900 dark:border-purple-800 dark:text-purple-300"
   };
   return (
     <div
       className={`rounded-2xl border bg-gradient-to-br p-4 shadow-sm ${colors[color]}`}
     >
-      <div className="text-xs font-medium text-gray-500">{label}</div>
+      <div className="text-xs font-medium text-gray-500 dark:text-slate-300">
+        {label}
+      </div>
       <div className={`mt-1 text-3xl font-extrabold ${colors[color]}`}>
         {value}
       </div>
@@ -2055,8 +2144,8 @@ function TabPill({ active, onClick, label, icon }) {
       onClick={onClick}
       className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition ${
         active
-          ? "bg-[#e8f0fe] text-[#1a73e8]"
-          : "text-gray-600 hover:bg-gray-100"
+          ? "bg-[#e8f0fe] text-[#1a73e8] dark:bg-blue-950 dark:text-blue-300"
+          : "text-gray-600 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-slate-800"
       }`}
     >
       {icon === "translate" && <TranslateIcon />}
@@ -2071,13 +2160,30 @@ function TabPill({ active, onClick, label, icon }) {
 function CircleAction({ label, onClick, icon }) {
   return (
     <button onClick={onClick} className="group flex flex-col items-center gap-2">
-      <div className="flex h-16 w-16 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-600 shadow-sm transition group-hover:border-[#1a73e8] group-hover:text-[#1a73e8]">
+      <div className="flex h-16 w-16 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-600 shadow-sm transition group-hover:border-[#1a73e8] group-hover:text-[#1a73e8] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:group-hover:border-blue-400 dark:group-hover:text-blue-300">
         {icon}
       </div>
-      <span className="text-xs font-medium text-gray-600 group-hover:text-[#1a73e8]">
+      <span className="text-xs font-medium text-gray-600 group-hover:text-[#1a73e8] dark:text-slate-300 dark:group-hover:text-blue-300">
         {label}
       </span>
     </button>
+  );
+}
+
+function SunIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </svg>
+  );
+}
+
+function MoonIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+    </svg>
   );
 }
 
