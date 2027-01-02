@@ -2,6 +2,8 @@ import mongoose from "mongoose";
 
 const wordSchema = new mongoose.Schema({
   word: { type: String, required: true, trim: true, lowercase: true },
+  originalWord: { type: String, default: "" },
+  wasCorrected: { type: Boolean, default: false },
   bengaliMeaning: { type: String, required: true },
   englishMeaning: { type: String, default: "" },
   synonyms: [String],

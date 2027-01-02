@@ -1,28 +1,33 @@
 export async function enrichWord(rawWord, { sourceLang = "en", targetLang = "bn" } = {}) {
-  const word = String(rawWord).trim();
-  if (!word) throw new Error("Empty word");
+  const original = String(rawWord).trim();
+  if (!original) throw new Error("Empty word");
+
+  const isBengaliInput = /[\u0980-\u09FF]/.test(original);
+  const originalLower = original.toLowerCase();
 
   if (process.env.MOCK_ENRICH === "true") {
     return {
-      word: word.toLowerCase(),
-      bengaliMeaning: `(mock) ${word}`,
-      englishMeaning: `(mock) ${word}`,
+      word: originalLower,
+      originalWord: originalLower,
+      wasCorrected: false,
+      bengaliMeaning: `(mock) ${original}`,
+      englishMeaning: `(mock) ${original}`,
       synonyms: [],
       antonyms: [],
       partsOfSpeech: [],
       posTransformations: [
-        { pos: "noun", form: `${word}ness` },
-        { pos: "adjective", form: word.toLowerCase() },
-        { pos: "adverb", form: `${word}ly` }
+        { pos: "noun", form: `${originalLower}ness` },
+        { pos: "adjective", form: originalLower },
+        { pos: "adverb", form: `${originalLower}ly` }
       ],
-      exampleSentence: `This is an example sentence using ${word}.`
+      exampleSentence: `This is an example sentence using ${original}.`
     };
   }
 
   const direction =
     targetLang === "bn"
-      ? "Input may be English or Bengali. Return bengaliMeaning as accurate concise Bengali meaning, plus English synonyms, antonyms, partsOfSpeech, posTransformations, and a short simple English exampleSentence."
-      : "Input may be Bengali or English. Return englishWord as the main English vocabulary word/equivalent (lowercase), bengaliMeaning as the Bengali word or Bengali explanation of input, englishMeaning as concise English meaning/definition, plus synonyms, antonyms, partsOfSpeech, posTransformations, and a short simple English exampleSentence.";
+      ? "Input may be English (possibly misspelled) or Bengali. Auto-correct misspelled English to the intended standard English word. Return bengaliMeaning as accurate concise Bengali meaning, plus English synonyms, antonyms, partsOfSpeech, posTransformations, and a short simple English exampleSentence."
+      : "Input may be Bengali or English (possibly misspelled). Return englishWord/correctedWord as the main English vocabulary word/equivalent (lowercase), bengaliMeaning as the Bengali word or Bengali explanation of input, englishMeaning as concise English meaning/definition, plus synonyms, antonyms, partsOfSpeech, posTransformations, and a short simple English exampleSentence.";
 
   const res = await fetch(process.env.AI_API_URL, {
     method: "POST",
@@ -37,21 +42,24 @@ export async function enrichWord(rawWord, { sourceLang = "en", targetLang = "bn"
         {
           role: "system",
           content:
-            `You are a competitive-exam (BCS) vocabulary assistant. Return STRICT JSON only, no markdown fences. ` +
+            `You are a competitive-exam (BCS) vocabulary assistant with spelling auto-correction. Return STRICT JSON only, no markdown fences. ` +
             `Fields: ` +
+            `originalWord (string, exact input), ` +
+            `correctedWord (string, properly spelled standard English target word; if input is already correct or Bengali, same as englishWord/input), ` +
+            `wasCorrected (boolean, true ONLY if the input was a misspelled English word and you corrected its spelling), ` +
             `bengaliMeaning (string), ` +
             `englishMeaning (string), ` +
             `englishWord (string, required when target is English), ` +
             `synonyms (string[] max 5), ` +
             `antonyms (string[] max 5), ` +
             `partsOfSpeech (string[]), ` +
-            `posTransformations (array of objects {pos, form} showing morphological transformations of the word across parts of speech, e.g. noun/verb/adjective/adverb forms; include 2–4 relevant forms), ` +
-            `exampleSentence (short simple English sentence that naturally uses the target word; do NOT include ** markers). ` +
+            `posTransformations (array of objects {pos, form} showing morphological transformations across parts of speech; include 2–4 relevant forms), ` +
+            `exampleSentence (short simple English sentence naturally using the target corrected word; do NOT include ** markers). ` +
             direction
         },
         {
           role: "user",
-          content: `Word: ${word}\nSource language: ${sourceLang}\nTarget language: ${targetLang}`
+          content: `Word: ${original}\nSource language: ${sourceLang}\nTarget language: ${targetLang}`
         }
       ]
     })
@@ -71,16 +79,14 @@ export async function enrichWord(rawWord, { sourceLang = "en", targetLang = "bn"
     throw new Error("AI returned invalid JSON: " + content.slice(0, 200));
   }
 
-  const finalWord =
-    targetLang === "en"
-      ? String(parsed.englishWord || parsed.word || word).trim().toLowerCase()
-      : String(word).trim().toLowerCase();
+  const candidateWord =
+    parsed.correctedWord || parsed.englishWord || parsed.word || original;
+  const finalWord = String(candidateWord).trim().toLowerCase();
 
   const bengaliMeaning =
     parsed.bengaliMeaning ||
-    (/[\u0980-\u09FF]/.test(word) ? word : "(meaning unavailable)");
+    (isBengaliInput ? original : "(meaning unavailable)");
 
-  // Normalize part-of-speech transformations
   const rawForms =
     parsed.posTransformations ||
     parsed.partOfSpeechTransformations ||
@@ -107,13 +113,18 @@ export async function enrichWord(rawWord, { sourceLang = "en", targetLang = "bn"
       .map(([pos, form]) => ({ pos, form: String(form).trim() }));
   }
 
-  // Remove any accidental ** markers from AI output; UI/PDF bolding is handled safely
   const exampleSentence = String(parsed.exampleSentence || "")
     .replace(/\*\*/g, "")
     .trim();
 
+  const wasCorrected = !isBengaliInput &&
+    (Boolean(parsed.wasCorrected) ||
+      (finalWord.length > 0 && finalWord !== originalLower && /^[a-z][a-z\s-]*$/.test(finalWord)));
+
   return {
-    word: finalWord,
+    word: finalWord || originalLower,
+    originalWord: originalLower,
+    wasCorrected,
     bengaliMeaning,
     englishMeaning: parsed.englishMeaning || "",
     synonyms: parsed.synonyms || [],

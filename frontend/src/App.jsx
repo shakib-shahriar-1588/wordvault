@@ -36,6 +36,27 @@ function escapeRegExp(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function levenshtein(a, b) {
+  const m = a.length;
+  const n = b.length;
+  if (!m) return n;
+  if (!n) return m;
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost
+      );
+    }
+  }
+  return dp[m][n];
+}
+
 function renderBoldSentence(sentence, targets = []) {
   const text = String(sentence || "").replace(/\*\*/g, "");
   const words = targets
@@ -167,7 +188,6 @@ export default function App() {
       return;
     }
 
-    // Sync profile fields from cached user immediately
     const cached = getStoredUser();
     if (cached) {
       setUser(cached);
@@ -185,8 +205,6 @@ export default function App() {
         }
       })
       .catch((err) => {
-        // Only clear on explicit invalid/expired token (401).
-        // Keep session on 0/403/404/5xx/cold-start.
         if (!cancelled && err.status === 401) {
           setToken("");
           setStoredUser(null);
@@ -501,8 +519,13 @@ export default function App() {
       .map((t) => `${t.pos}: ${t.form}`)
       .join(", ");
 
+    const correctionNote =
+      current.wasCorrected && current.originalWord
+        ? `Auto-corrected from: ${current.originalWord}\n`
+        : "";
+
     const text = `${current.word} — ${current.bengaliMeaning}
-${current.englishMeaning ? `English Meaning: ${current.englishMeaning}\n` : ""}POS: ${(current.partsOfSpeech || []).join(", ")}
+${correctionNote}${current.englishMeaning ? `English Meaning: ${current.englishMeaning}\n` : ""}POS: ${(current.partsOfSpeech || []).join(", ")}
 Transformations: ${forms || "—"}
 Synonyms: ${(current.synonyms || []).join(", ")}
 Antonyms: ${(current.antonyms || []).join(", ")}
@@ -523,6 +546,32 @@ Example: ${current.exampleSentence || ""}`;
     );
   }, [items, localQuery]);
 
+  // Client-side "Did you mean?" suggestion from quick words + saved history
+  const liveSuggestion = useMemo(() => {
+    const q = word.trim().toLowerCase();
+    if (q.length < 3 || !/^[a-z\s-]+$/i.test(q)) return "";
+
+    const candidates = Array.from(
+      new Set([
+        ...QUICK_WORDS,
+        ...items.map((x) => String(x.word || "").toLowerCase()).filter(Boolean)
+      ])
+    ).filter((c) => c !== q);
+
+    let best = "";
+    let bestDist = 99;
+
+    for (const c of candidates) {
+      if (Math.abs(c.length - q.length) > 2) continue;
+      const d = levenshtein(q, c);
+      if (d < bestDist && d <= 2) {
+        bestDist = d;
+        best = c;
+      }
+    }
+    return bestDist <= 2 ? best : "";
+  }, [word, items]);
+
   const pdfPages = Math.max(1, Math.ceil(selected.size / 6));
 
   const inputPlaceholder =
@@ -539,7 +588,6 @@ Example: ${current.exampleSentence || ""}`;
     return (
       <div className="min-h-screen bg-[#eef1f6] p-4 md:p-8 flex items-center justify-center dark:bg-[#070d19]">
         <div className="grid w-full max-w-5xl overflow-hidden rounded-2xl bg-white shadow-2xl md:grid-cols-2 dark:bg-[#111c30] dark:ring-1 dark:ring-slate-700">
-          {/* LEFT SIDE: FORM */}
           <div className="flex flex-col justify-center px-8 py-10 md:px-14">
             <div className="mb-8 flex items-center justify-between">
               <div
@@ -887,7 +935,6 @@ Example: ${current.exampleSentence || ""}`;
             </div>
           </div>
 
-          {/* RIGHT SIDE: WORDVAULT-RELEVANT BLUE PANEL */}
           <div className="relative hidden flex-col items-center justify-between bg-[#0b63e5] p-10 text-white md:flex dark:bg-gradient-to-br dark:from-[#0b2a66] dark:via-[#0d3b8f] dark:to-[#10245c]">
             <div className="flex w-full justify-end">
               <span className="rounded-full bg-white/15 px-3 py-1 text-xs">
@@ -980,7 +1027,8 @@ Example: ${current.exampleSentence || ""}`;
               </h2>
               <p className="mt-2 text-sm text-blue-100">
                 Instant Bengali meanings, synonyms, antonyms, POS
-                transformations, auto history & printable A4 PDF study sheets.
+                transformations, auto-correct spelling, auto history & printable
+                A4 PDF study sheets.
               </p>
               <div className="mt-5 flex justify-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-white" />
@@ -1174,6 +1222,20 @@ Example: ${current.exampleSentence || ""}`;
                     }`}
                   />
 
+                  {/* Client-side "Did you mean?" suggestion */}
+                  {liveSuggestion && (
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-amber-700 dark:text-amber-300">
+                      <span>Did you mean:</span>
+                      <button
+                        type="button"
+                        onClick={() => handleSearch(null, liveSuggestion)}
+                        className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-100"
+                      >
+                        {liveSuggestion}?
+                      </button>
+                    </div>
+                  )}
+
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {QUICK_WORDS.map((w) => (
                       <button
@@ -1218,8 +1280,8 @@ Example: ${current.exampleSentence || ""}`;
                     </div>
                     <p className="mt-2 text-sm text-gray-500 dark:text-slate-300">
                       Enter a word on the left. You will get meanings, synonyms,
-                      antonyms, parts of speech, transformations, and an example
-                      sentence.
+                      antonyms, parts of speech, transformations, auto-correct
+                      spelling, and an example sentence.
                     </p>
                   </div>
                 )}
@@ -1240,6 +1302,18 @@ Example: ${current.exampleSentence || ""}`;
                         <div className="text-3xl font-bold text-[#202124] dark:text-white">
                           {current.word}
                         </div>
+
+                        {current.wasCorrected && (
+                          <div className="mt-1 inline-flex flex-wrap items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-100">
+                            <span>Auto-corrected</span>
+                            <span className="line-through opacity-70">
+                              {current.originalWord}
+                            </span>
+                            <span>→</span>
+                            <span className="font-bold">{current.word}</span>
+                          </div>
+                        )}
+
                         <div className="mt-1 flex flex-wrap gap-1.5">
                           {(current.partsOfSpeech || []).map((p) => (
                             <span
@@ -1503,6 +1577,13 @@ Example: ${current.exampleSentence || ""}`;
                         <h3 className="text-lg font-bold text-gray-900 dark:text-white">
                           {w.word}
                         </h3>
+
+                        {w.wasCorrected && (
+                          <div className="mt-1 inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-900 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-100">
+                            Auto-corrected from “{w.originalWord}”
+                          </div>
+                        )}
+
                         <div className="mt-1 flex flex-wrap gap-1">
                           {(w.partsOfSpeech || []).map((p) => (
                             <span
