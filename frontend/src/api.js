@@ -20,6 +20,20 @@ export function setToken(token) {
   else localStorage.removeItem("wv_token");
 }
 
+export function getStoredUser() {
+  try {
+    const raw = localStorage.getItem("wv_user");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredUser(user) {
+  if (user) localStorage.setItem("wv_user", JSON.stringify(user));
+  else localStorage.removeItem("wv_user");
+}
+
 export function getRememberedEmail() {
   return localStorage.getItem("wv_remember_email") || "";
 }

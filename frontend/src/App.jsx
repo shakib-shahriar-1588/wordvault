@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import {
   api,
   getRememberedEmail,
+  getStoredUser,
   getToken,
   setRememberedEmail,
+  setStoredUser,
   setToken
 } from "./api";
 
@@ -74,13 +76,9 @@ function renderBoldSentence(sentence, targets = []) {
 export default function App() {
   const [tab, setTab] = useState("translate");
 
-  // Theme: light | dark
+  // Theme: default LIGHT; user can explicitly choose dark
   const [theme, setTheme] = useState(() => {
-    const saved = localStorage.getItem("wv_theme");
-    if (saved === "dark" || saved === "light") return saved;
-    return window.matchMedia?.("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
+    return localStorage.getItem("wv_theme") === "dark" ? "dark" : "light";
   });
 
   useEffect(() => {
@@ -102,10 +100,10 @@ export default function App() {
   const [sourceLang, setSourceLang] = useState("auto");
   const [targetLang, setTargetLang] = useState("bn");
 
-  // Auth state
-  const [user, setUser] = useState(null);
+  // Auth state — hydrate from localStorage so logged-in UI appears instantly
+  const [user, setUser] = useState(() => getStoredUser());
   const [authScreen, setAuthScreen] = useState(false);
-  const [authMode, setAuthMode] = useState("login"); // login | register | forgot | reset
+  const [authMode, setAuthMode] = useState("login");
   const [authForm, setAuthForm] = useState({ name: "", email: "", password: "" });
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
@@ -154,7 +152,7 @@ export default function App() {
   const [stats, setStats] = useState(null);
   const [statsLoading, setStatsLoading] = useState(false);
 
-  // Restore logged-in user on load
+  // Restore logged-in user on load — stay logged in until manual Logout
   useEffect(() => {
     const remembered = getRememberedEmail();
     if (remembered) {
@@ -163,7 +161,18 @@ export default function App() {
     }
 
     const token = getToken();
-    if (!token) return;
+    if (!token) {
+      setUser(null);
+      setStoredUser(null);
+      return;
+    }
+
+    // Sync profile fields from cached user immediately
+    const cached = getStoredUser();
+    if (cached) {
+      setUser(cached);
+      syncProfileFields(cached);
+    }
 
     let cancelled = false;
     api
@@ -171,15 +180,16 @@ export default function App() {
       .then((res) => {
         if (!cancelled) {
           setUser(res.user);
+          setStoredUser(res.user);
           syncProfileFields(res.user);
         }
       })
       .catch((err) => {
-        if (
-          !cancelled &&
-          (err.status === 401 || err.status === 403 || err.status === 404)
-        ) {
+        // Only clear on explicit invalid/expired token (401).
+        // Keep session on 0/403/404/5xx/cold-start.
+        if (!cancelled && err.status === 401) {
           setToken("");
+          setStoredUser(null);
           setUser(null);
         }
       });
@@ -309,6 +319,7 @@ export default function App() {
 
       setToken(res.token);
       setUser(res.user);
+      setStoredUser(res.user);
       syncProfileFields(res.user);
 
       if (rememberMe) setRememberedEmail(authForm.email);
@@ -369,6 +380,7 @@ export default function App() {
 
   function logout() {
     setToken("");
+    setStoredUser(null);
     setUser(null);
     setItems([]);
     setSelected(new Set());
@@ -397,6 +409,7 @@ export default function App() {
       });
       if (res.token) setToken(res.token);
       setUser(res.user);
+      setStoredUser(res.user);
       syncProfileFields(res.user);
       setProfileMsg("Profile updated successfully.");
       setTimeout(() => setProfileMsg(""), 2500);
@@ -612,7 +625,6 @@ Example: ${current.exampleSentence || ""}`;
               </div>
             )}
 
-            {/* LOGIN / REGISTER FORM */}
             {(authMode === "login" || authMode === "register") && (
               <form onSubmit={handleAuthSubmit} className="space-y-3">
                 {authMode === "register" && (
@@ -713,7 +725,6 @@ Example: ${current.exampleSentence || ""}`;
               </form>
             )}
 
-            {/* FORGOT PASSWORD FORM */}
             {authMode === "forgot" && (
               <form onSubmit={handleForgotSubmit} className="space-y-3">
                 <div className="relative">
@@ -752,7 +763,6 @@ Example: ${current.exampleSentence || ""}`;
               </form>
             )}
 
-            {/* RESET PASSWORD FORM */}
             {authMode === "reset" && (
               <form onSubmit={handleResetSubmit} className="space-y-3">
                 {generatedToken && (
@@ -987,7 +997,6 @@ Example: ${current.exampleSentence || ""}`;
   // ==================== MAIN APP ====================
   return (
     <div className="min-h-screen bg-white text-[#202124] flex flex-col dark:bg-[#0b1120] dark:text-slate-100">
-      {/* TOP BAR */}
       <header className="sticky top-0 z-30 border-b border-[#e0e0e0] bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-[#0f172a]/95">
         <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-4 py-2.5 md:px-6">
           <div
@@ -1008,30 +1017,10 @@ Example: ${current.exampleSentence || ""}`;
           </div>
 
           <div className="hidden items-center gap-2 md:flex">
-            <TabPill
-              active={tab === "translate"}
-              onClick={() => setTab("translate")}
-              icon="translate"
-              label="Search & Translate"
-            />
-            <TabPill
-              active={tab === "history"}
-              onClick={() => setTab("history")}
-              icon="history"
-              label="Vocabulary History"
-            />
-            <TabPill
-              active={tab === "pdf"}
-              onClick={() => setTab("pdf")}
-              icon="pdf"
-              label="PDF Studio"
-            />
-            <TabPill
-              active={tab === "profile"}
-              onClick={() => setTab("profile")}
-              icon="profile"
-              label="Profile"
-            />
+            <TabPill active={tab === "translate"} onClick={() => setTab("translate")} icon="translate" label="Search & Translate" />
+            <TabPill active={tab === "history"} onClick={() => setTab("history")} icon="history" label="Vocabulary History" />
+            <TabPill active={tab === "pdf"} onClick={() => setTab("pdf")} icon="pdf" label="PDF Studio" />
+            <TabPill active={tab === "profile"} onClick={() => setTab("profile")} icon="profile" label="Profile" />
           </div>
 
           <div className="flex items-center gap-2">
@@ -1082,34 +1071,13 @@ Example: ${current.exampleSentence || ""}`;
         </div>
 
         <div className="flex items-center gap-2 overflow-x-auto px-4 pb-2 md:hidden">
-          <TabPill
-            active={tab === "translate"}
-            onClick={() => setTab("translate")}
-            icon="translate"
-            label="Search"
-          />
-          <TabPill
-            active={tab === "history"}
-            onClick={() => setTab("history")}
-            icon="history"
-            label="History"
-          />
-          <TabPill
-            active={tab === "pdf"}
-            onClick={() => setTab("pdf")}
-            icon="pdf"
-            label="PDF"
-          />
-          <TabPill
-            active={tab === "profile"}
-            onClick={() => setTab("profile")}
-            icon="profile"
-            label="Profile"
-          />
+          <TabPill active={tab === "translate"} onClick={() => setTab("translate")} icon="translate" label="Search" />
+          <TabPill active={tab === "history"} onClick={() => setTab("history")} icon="history" label="History" />
+          <TabPill active={tab === "pdf"} onClick={() => setTab("pdf")} icon="pdf" label="PDF" />
+          <TabPill active={tab === "profile"} onClick={() => setTab("profile")} icon="profile" label="Profile" />
         </div>
       </header>
 
-      {/* GUEST NOTICE */}
       {!user && (
         <div className="mx-auto mt-3 w-full max-w-[1280px] px-4 md:px-6">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-2 text-xs text-blue-800 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200">
@@ -1127,7 +1095,6 @@ Example: ${current.exampleSentence || ""}`;
         </div>
       )}
 
-      {/* MAIN CONTENT */}
       <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 md:px-6">
         {error && (
           <div className="mb-4 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/70 dark:text-red-200">
@@ -1138,7 +1105,6 @@ Example: ${current.exampleSentence || ""}`;
           </div>
         )}
 
-        {/* TRANSLATE */}
         {tab === "translate" && (
           <>
             <div className="mb-4 flex flex-wrap items-center gap-1 border-b border-gray-200 pb-2 text-sm dark:border-slate-700">
@@ -1420,21 +1386,12 @@ Example: ${current.exampleSentence || ""}`;
             </div>
 
             <div className="mt-8 flex items-center justify-center gap-10">
-              <CircleAction
-                label="History"
-                onClick={() => setTab("history")}
-                icon={<HistoryIcon />}
-              />
-              <CircleAction
-                label="Saved / PDF"
-                onClick={() => setTab("pdf")}
-                icon={<StarIcon />}
-              />
+              <CircleAction label="History" onClick={() => setTab("history")} icon={<HistoryIcon />} />
+              <CircleAction label="Saved / PDF" onClick={() => setTab("pdf")} icon={<StarIcon />} />
             </div>
           </>
         )}
 
-        {/* HISTORY */}
         {tab === "history" && (
           <div>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -1482,9 +1439,7 @@ Example: ${current.exampleSentence || ""}`;
                     onChange={(e) => setFrom(e.target.value)}
                     className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
                   />
-                  <span className="text-sm text-gray-500 dark:text-slate-300">
-                    to
-                  </span>
+                  <span className="text-sm text-gray-500 dark:text-slate-300">to</span>
                   <input
                     type="date"
                     value={to}
@@ -1529,10 +1484,7 @@ Example: ${current.exampleSentence || ""}`;
             {loadingList ? (
               <div className="grid gap-3 md:grid-cols-2">
                 {[1, 2, 3, 4].map((n) => (
-                  <div
-                    key={n}
-                    className="h-40 animate-pulse rounded-2xl bg-gray-100 dark:bg-slate-800"
-                  />
+                  <div key={n} className="h-40 animate-pulse rounded-2xl bg-gray-100 dark:bg-slate-800" />
                 ))}
               </div>
             ) : filteredItems.length === 0 ? (
@@ -1598,9 +1550,7 @@ Example: ${current.exampleSentence || ""}`;
                             <span className="font-semibold uppercase text-indigo-600 dark:text-indigo-300">
                               {t.pos}:
                             </span>{" "}
-                            <span className="font-bold dark:text-white">
-                              {t.form}
-                            </span>
+                            <span className="font-bold dark:text-white">{t.form}</span>
                           </span>
                         ))}
                       </div>
@@ -1611,17 +1561,13 @@ Example: ${current.exampleSentence || ""}`;
                         <dt className="inline font-semibold text-emerald-700 dark:text-emerald-300">
                           Synonyms:{" "}
                         </dt>
-                        <dd className="inline">
-                          {(w.synonyms || []).join(", ") || "—"}
-                        </dd>
+                        <dd className="inline">{(w.synonyms || []).join(", ") || "—"}</dd>
                       </div>
                       <div>
                         <dt className="inline font-semibold text-rose-700 dark:text-rose-300">
                           Antonyms:{" "}
                         </dt>
-                        <dd className="inline">
-                          {(w.antonyms || []).join(", ") || "—"}
-                        </dd>
+                        <dd className="inline">{(w.antonyms || []).join(", ") || "—"}</dd>
                       </div>
                       <div>
                         <dt className="inline font-semibold">Example: </dt>
@@ -1645,7 +1591,6 @@ Example: ${current.exampleSentence || ""}`;
           </div>
         )}
 
-        {/* PDF STUDIO */}
         {tab === "pdf" && (
           <div className="mx-auto max-w-3xl">
             <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-[#111c30]">
@@ -1653,9 +1598,7 @@ Example: ${current.exampleSentence || ""}`;
                 PDF Studio (A4 • 2×3)
               </h2>
               <p className="mt-1 text-sm text-gray-500 dark:text-slate-300">
-                Each page holds exactly <b>6 words</b> in a{" "}
-                <b>2 columns × 3 rows</b> portrait A4 layout with Bengali Unicode
-                font embedded, POS transformations, and bolded example words.
+                Each page holds exactly <b>6 words</b> in a <b>2 columns × 3 rows</b> portrait A4 layout with Bengali Unicode font embedded, POS transformations, and bolded example words.
               </p>
 
               <div className="mt-5 space-y-4">
@@ -1681,23 +1624,10 @@ Example: ${current.exampleSentence || ""}`;
 
                   {range === "custom" && (
                     <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <input
-                        type="date"
-                        value={from}
-                        onChange={(e) => setFrom(e.target.value)}
-                        className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-                      />
+                      <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" />
                       <span className="dark:text-slate-200">to</span>
-                      <input
-                        type="date"
-                        value={to}
-                        onChange={(e) => setTo(e.target.value)}
-                        className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-                      />
-                      <button
-                        onClick={() => loadHistory(from, to)}
-                        className="rounded-lg bg-gray-900 px-3 py-1.5 text-sm text-white dark:bg-blue-600"
-                      >
+                      <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" />
+                      <button onClick={() => loadHistory(from, to)} className="rounded-lg bg-gray-900 px-3 py-1.5 text-sm text-white dark:bg-blue-600">
                         Load range
                       </button>
                     </div>
@@ -1706,28 +1636,18 @@ Example: ${current.exampleSentence || ""}`;
 
                 <div className="rounded-2xl bg-[#f0f4f9] p-4 dark:border dark:border-slate-700 dark:bg-slate-900/70">
                   <div className="text-sm font-medium text-gray-800 dark:text-slate-100">
-                    Selected words: <b>{selected.size}</b> / Total loaded:{" "}
-                    <b>{filteredItems.length}</b>
+                    Selected words: <b>{selected.size}</b> / Total loaded: <b>{filteredItems.length}</b>
                   </div>
                   <div className="text-xs text-gray-600 dark:text-slate-300">
                     Estimated PDF pages: <b>{pdfPages}</b> (6 per page)
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button
-                      onClick={() => setTab("history")}
-                      className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-                    >
+                    <button onClick={() => setTab("history")} className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
                       Pick words from History
                     </button>
-                    <button
-                      onClick={toggleSelectAll}
-                      className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-                    >
-                      {selected.size === filteredItems.length &&
-                      filteredItems.length > 0
-                        ? "Unselect all"
-                        : "Select all loaded"}
+                    <button onClick={toggleSelectAll} className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
+                      {selected.size === filteredItems.length && filteredItems.length > 0 ? "Unselect all" : "Select all loaded"}
                     </button>
                   </div>
                 </div>
@@ -1738,9 +1658,7 @@ Example: ${current.exampleSentence || ""}`;
                     disabled={!selected.size || pdfBusy}
                     className="rounded-xl bg-[#1a73e8] px-5 py-2.5 text-sm font-semibold text-white shadow hover:bg-[#1557b0] disabled:opacity-40 dark:bg-blue-600 dark:hover:bg-blue-500"
                   >
-                    {pdfBusy
-                      ? "Generating PDF…"
-                      : `Download selected (${selected.size})`}
+                    {pdfBusy ? "Generating PDF…" : `Download selected (${selected.size})`}
                   </button>
 
                   <button
@@ -1756,7 +1674,6 @@ Example: ${current.exampleSentence || ""}`;
           </div>
         )}
 
-        {/* PROFILE */}
         {tab === "profile" && (
           <div className="mx-auto max-w-4xl space-y-6">
             {!user ? (
@@ -1768,20 +1685,13 @@ Example: ${current.exampleSentence || ""}`;
                   Sign in to view your profile
                 </h2>
                 <p className="mx-auto mt-2 max-w-md text-sm text-gray-600 dark:text-slate-300">
-                  Create a free account to sync your vocabulary across devices,
-                  track your learning statistics, and edit your profile.
+                  Create a free account to sync your vocabulary across devices, track your learning statistics, and edit your profile.
                 </p>
                 <div className="mt-5 flex justify-center gap-3">
-                  <button
-                    onClick={() => openAuth("login")}
-                    className="rounded-full border border-[#1a73e8] bg-white px-5 py-2 text-sm font-medium text-[#1a73e8] hover:bg-blue-50 dark:border-blue-400 dark:bg-slate-800 dark:text-blue-300 dark:hover:bg-slate-700"
-                  >
+                  <button onClick={() => openAuth("login")} className="rounded-full border border-[#1a73e8] bg-white px-5 py-2 text-sm font-medium text-[#1a73e8] hover:bg-blue-50 dark:border-blue-400 dark:bg-slate-800 dark:text-blue-300 dark:hover:bg-slate-700">
                     Sign in
                   </button>
-                  <button
-                    onClick={() => openAuth("register")}
-                    className="rounded-full bg-[#1a73e8] px-5 py-2 text-sm font-medium text-white hover:bg-[#1557b0] dark:bg-blue-600"
-                  >
+                  <button onClick={() => openAuth("register")} className="rounded-full bg-[#1a73e8] px-5 py-2 text-sm font-medium text-white hover:bg-[#1557b0] dark:bg-blue-600">
                     Create account
                   </button>
                 </div>
@@ -1792,9 +1702,7 @@ Example: ${current.exampleSentence || ""}`;
                   <div
                     className="h-24"
                     style={{
-                      background: `linear-gradient(90deg, ${
-                        user.avatarColor || "#1a73e8"
-                      }, #4f46e5)`
+                      background: `linear-gradient(90deg, ${user.avatarColor || "#1a73e8"}, #4f46e5)`
                     }}
                   />
                   <div className="px-6 pb-6">
@@ -1802,9 +1710,7 @@ Example: ${current.exampleSentence || ""}`;
                       <div className="flex items-end gap-4">
                         <div
                           className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-white text-3xl font-bold text-white shadow-md dark:border-slate-800"
-                          style={{
-                            backgroundColor: user.avatarColor || "#1a73e8"
-                          }}
+                          style={{ backgroundColor: user.avatarColor || "#1a73e8" }}
                         >
                           {(user.name || user.email || "U")[0].toUpperCase()}
                         </div>
@@ -1824,16 +1730,10 @@ Example: ${current.exampleSentence || ""}`;
                       </div>
 
                       <div className="flex gap-2">
-                        <button
-                          onClick={() => setTab("history")}
-                          className="rounded-full border border-gray-300 px-4 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
-                        >
+                        <button onClick={() => setTab("history")} className="rounded-full border border-gray-300 px-4 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
                           History
                         </button>
-                        <button
-                          onClick={() => setTab("pdf")}
-                          className="rounded-full bg-[#1a73e8] px-4 py-1.5 text-sm font-medium text-white hover:bg-[#1557b0] dark:bg-blue-600"
-                        >
+                        <button onClick={() => setTab("pdf")} className="rounded-full bg-[#1a73e8] px-4 py-1.5 text-sm font-medium text-white hover:bg-[#1557b0] dark:bg-blue-600">
                           PDF Studio
                         </button>
                       </div>
@@ -1842,57 +1742,33 @@ Example: ${current.exampleSentence || ""}`;
                     <div className="mt-4 flex flex-wrap gap-4 text-xs text-gray-500 dark:text-slate-300">
                       <span>
                         <b>Member since:</b>{" "}
-                        {user.createdAt
-                          ? new Date(user.createdAt).toLocaleDateString()
-                          : "—"}
+                        {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : "—"}
                       </span>
                       <span>
                         <b>Account status:</b>{" "}
-                        <span className="font-medium text-emerald-600 dark:text-emerald-300">
-                          Active
-                        </span>
+                        <span className="font-medium text-emerald-600 dark:text-emerald-300">Active</span>
                       </span>
                     </div>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                  <StatCard
-                    label="Total Words"
-                    value={statsLoading ? "…" : stats?.totalWords ?? 0}
-                    color="blue"
-                  />
-                  <StatCard
-                    label="Last 7 Days"
-                    value={statsLoading ? "…" : stats?.last7Days ?? 0}
-                    color="emerald"
-                  />
-                  <StatCard
-                    label="Last 30 Days"
-                    value={statsLoading ? "…" : stats?.last30Days ?? 0}
-                    color="indigo"
-                  />
-                  <StatCard
-                    label="POS Forms Saved"
-                    value={statsLoading ? "…" : stats?.transformationsCount ?? 0}
-                    color="purple"
-                  />
+                  <StatCard label="Total Words" value={statsLoading ? "…" : stats?.totalWords ?? 0} color="blue" />
+                  <StatCard label="Last 7 Days" value={statsLoading ? "…" : stats?.last7Days ?? 0} color="emerald" />
+                  <StatCard label="Last 30 Days" value={statsLoading ? "…" : stats?.last30Days ?? 0} color="indigo" />
+                  <StatCard label="POS Forms Saved" value={statsLoading ? "…" : stats?.transformationsCount ?? 0} color="purple" />
                 </div>
 
                 <div className="grid gap-6 md:grid-cols-2">
                   <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#111c30]">
-                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                      Edit Profile
-                    </h3>
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Edit Profile</h3>
                     <p className="text-xs text-gray-500 dark:text-slate-300">
                       Update your display name, bio, and avatar color.
                     </p>
 
                     <form onSubmit={handleUpdateProfile} className="mt-4 space-y-3">
                       <div>
-                        <label className="text-xs font-medium text-gray-600 dark:text-slate-300">
-                          Full Name
-                        </label>
+                        <label className="text-xs font-medium text-gray-600 dark:text-slate-300">Full Name</label>
                         <input
                           required
                           value={profileName}
@@ -1902,9 +1778,7 @@ Example: ${current.exampleSentence || ""}`;
                       </div>
 
                       <div>
-                        <label className="text-xs font-medium text-gray-600 dark:text-slate-300">
-                          Short Bio
-                        </label>
+                        <label className="text-xs font-medium text-gray-600 dark:text-slate-300">Short Bio</label>
                         <textarea
                           rows={2}
                           maxLength={240}
@@ -1916,9 +1790,7 @@ Example: ${current.exampleSentence || ""}`;
                       </div>
 
                       <div>
-                        <label className="text-xs font-medium text-gray-600 dark:text-slate-300">
-                          Avatar Color
-                        </label>
+                        <label className="text-xs font-medium text-gray-600 dark:text-slate-300">Avatar Color</label>
                         <div className="mt-2 flex flex-wrap gap-2">
                           {AVATAR_COLORS.map((c) => (
                             <button
@@ -1937,9 +1809,7 @@ Example: ${current.exampleSentence || ""}`;
                       </div>
 
                       <div>
-                        <label className="text-xs font-medium text-gray-600 dark:text-slate-300">
-                          Email (read-only)
-                        </label>
+                        <label className="text-xs font-medium text-gray-600 dark:text-slate-300">Email (read-only)</label>
                         <input
                           disabled
                           value={user.email}
@@ -1969,47 +1839,29 @@ Example: ${current.exampleSentence || ""}`;
                   </div>
 
                   <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#111c30]">
-                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                      Change Password
-                    </h3>
-                    <p className="text-xs text-gray-500 dark:text-slate-300">
-                      Use at least 6 characters.
-                    </p>
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Change Password</h3>
+                    <p className="text-xs text-gray-500 dark:text-slate-300">Use at least 6 characters.</p>
 
                     <form onSubmit={handleChangePassword} className="mt-4 space-y-3">
                       <div>
-                        <label className="text-xs font-medium text-gray-600 dark:text-slate-300">
-                          Current Password
-                        </label>
+                        <label className="text-xs font-medium text-gray-600 dark:text-slate-300">Current Password</label>
                         <input
                           required
                           type="password"
                           value={pwdForm.currentPassword}
-                          onChange={(e) =>
-                            setPwdForm({
-                              ...pwdForm,
-                              currentPassword: e.target.value
-                            })
-                          }
+                          onChange={(e) => setPwdForm({ ...pwdForm, currentPassword: e.target.value })}
                           className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-[#1a73e8] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-blue-400"
                         />
                       </div>
 
                       <div>
-                        <label className="text-xs font-medium text-gray-600 dark:text-slate-300">
-                          New Password
-                        </label>
+                        <label className="text-xs font-medium text-gray-600 dark:text-slate-300">New Password</label>
                         <input
                           required
                           type="password"
                           minLength={6}
                           value={pwdForm.newPassword}
-                          onChange={(e) =>
-                            setPwdForm({
-                              ...pwdForm,
-                              newPassword: e.target.value
-                            })
-                          }
+                          onChange={(e) => setPwdForm({ ...pwdForm, newPassword: e.target.value })}
                           className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none focus:border-[#1a73e8] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-blue-400"
                         />
                       </div>
@@ -2038,13 +1890,8 @@ Example: ${current.exampleSentence || ""}`;
 
                 <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#111c30]">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                      Recently Saved Words
-                    </h3>
-                    <button
-                      onClick={() => setTab("history")}
-                      className="text-xs font-medium text-[#1a73e8] hover:underline dark:text-blue-400"
-                    >
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Recently Saved Words</h3>
+                    <button onClick={() => setTab("history")} className="text-xs font-medium text-[#1a73e8] hover:underline dark:text-blue-400">
                       View all →
                     </button>
                   </div>
@@ -2056,14 +1903,9 @@ Example: ${current.exampleSentence || ""}`;
                   ) : (
                     <ul className="mt-3 divide-y divide-gray-100 dark:divide-slate-700">
                       {stats.recentWords.map((w) => (
-                        <li
-                          key={w._id}
-                          className="flex flex-wrap items-center justify-between gap-2 py-2.5"
-                        >
+                        <li key={w._id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                           <div>
-                            <div className="font-semibold text-gray-900 dark:text-white">
-                              {w.word}
-                            </div>
+                            <div className="font-semibold text-gray-900 dark:text-white">{w.word}</div>
                             <div className="font-bengali text-sm text-[#1a73e8] dark:text-sky-300">
                               {w.bengaliMeaning}
                             </div>
@@ -2125,15 +1967,9 @@ function StatCard({ label, value, color = "blue" }) {
     purple: "from-purple-50 to-white border-purple-100 text-purple-700 dark:from-purple-950/50 dark:to-slate-900 dark:border-purple-800 dark:text-purple-300"
   };
   return (
-    <div
-      className={`rounded-2xl border bg-gradient-to-br p-4 shadow-sm ${colors[color]}`}
-    >
-      <div className="text-xs font-medium text-gray-500 dark:text-slate-300">
-        {label}
-      </div>
-      <div className={`mt-1 text-3xl font-extrabold ${colors[color]}`}>
-        {value}
-      </div>
+    <div className={`rounded-2xl border bg-gradient-to-br p-4 shadow-sm ${colors[color]}`}>
+      <div className="text-xs font-medium text-gray-500 dark:text-slate-300">{label}</div>
+      <div className={`mt-1 text-3xl font-extrabold ${colors[color]}`}>{value}</div>
     </div>
   );
 }

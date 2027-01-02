@@ -9,11 +9,14 @@ import { optionalAuth, requireAuth } from "../middleware/auth.js";
 const router = Router();
 router.use(optionalAuth);
 
+// 10 years in seconds — token stays valid until user clicks Logout
+const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 365 * 10;
+
 function signToken(user) {
   return jwt.sign(
     { id: user._id.toString(), email: user.email, name: user.name },
     process.env.JWT_SECRET || "dev_secret",
-    { expiresIn: "7d" }
+    { expiresIn: TOKEN_TTL_SECONDS }
   );
 }
 
@@ -171,8 +174,6 @@ router.put("/password", requireAuth, async (req, res) => {
 });
 
 // POST /api/auth/forgot-password
-// Generates a 15-minute reset token. Returns token in response so it works
-// without SMTP configured. Wire Nodemailer/SendGrid here if you want emails.
 router.post("/forgot-password", async (req, res) => {
   try {
     const { email } = req.body || {};
