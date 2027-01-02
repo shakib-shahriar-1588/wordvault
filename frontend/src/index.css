@@ -1,5 +1,6 @@
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
@@ -13,12 +14,12 @@ html.dark {
 
 body {
   margin: 0;
-  background: #ffffff;
+  background-color: #ffffff;
   color: #202124;
 }
 
 html.dark body {
-  background: #0b1120;
+  background-color: #0b1120;
   color: #f8fafc;
 }
 
@@ -26,20 +27,50 @@ html.dark body {
   font-family: "Noto Sans Bengali", "Inter", sans-serif;
 }
 
+/* High-visibility scrollbars for light & dark modes */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
+
+::-webkit-scrollbar-track {
+  background: #f1f3f4;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+
 ::-webkit-scrollbar-thumb {
   background: #dadce0;
   border-radius: 999px;
 }
-html.dark ::-webkit-scrollbar-thumb {
-  background: #475569;
-}
+
 ::-webkit-scrollbar-thumb:hover {
   background: #bdc1c6;
 }
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #475569;
+}
+
 html.dark ::-webkit-scrollbar-thumb:hover {
   background: #64748b;
+}
+
+/* Selection highlight */
+::selection {
+  background-color: #d2e3fc;
+  color: #174ea6;
+}
+
+html.dark ::selection {
+  background-color: #1d4ed8;
+  color: #ffffff;
+}
+
+/* Ensure date inputs and form controls stay visible in dark mode */
+html.dark input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.85);
+  cursor: pointer;
 }
